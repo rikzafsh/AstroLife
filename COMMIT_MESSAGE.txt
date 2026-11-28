@@ -1,10 +1,10 @@
-Lab Kalender: sederhanakan Padanan (tanpa hari), label hisab urfi/hakiki, ejaan jyotisa menurut JS
+Samakan ejaan jyotisa dengan JS, tampilkan jam berakhir dan unsur berikutnya
 
-- Masehi (Gregorian/Julian) dan Hijriah tanpa nama hari/pasaran
-- Label: "Kalender aritmetis (hisab urfi)" dan "Kalender astronomis (hisab hakiki)"
-- Kurup tanpa keterangan dasar; keterangan š/k dihapus
-- Unsur jyotisa memakai ejaan persis-times-js (app/services/ejaan_jyotisa.py); baris Fase Bulan, Elongasi, Ayanamsa dihapus
-- jyotisa_info menambah yoga_no, karana_no, rasi_no; tes diperbarui
+- ejaan_jyotisa.py: sumber tunggal ejaan & label (Tiŧi, Pakṣa, Māsa, Nakṣatꭉa, Yoga, Karaṇa, Saṅkꭉānti)
+- calendar_service: jyotisa_info menghitung waktu berakhir dan unsur berikutnya; perbaiki find_saka_date (š/k)
+- Padanan AS: "Nama (jam) → berikut"; label "Rasi Matahari" menjadi "Saṅkꭉānti"
+- Kelas .aksara (Junicode lebih dulu) di kartu AS dan balasan AstroBot
+- KB kalender-saka-jyotisa.md, knowledge.md diperbarui; tes baru perbandingan jam dengan JS
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_016uW7hyNHrdGrJ8wL2ymEgv

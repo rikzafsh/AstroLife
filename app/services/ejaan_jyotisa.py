@@ -1,5 +1,5 @@
 """Ejaan nama unsur jyotisa menurut persis-times-js (js/services/panchanga_service.js, objek PN; aksara Latin-Jawa Kuna dari daftar pemilik proyek).
-Urutan = urutan baku. Huruf awal kapital seperti pada daftar sumber (JS sendiri menyeragamkannya menjadi huruf kecil saat dipakai)."""
+Urutan = urutan baku. JS menyeragamkan nama menjadi huruf kecil saat dipakai; di aplikasi ini huruf pertama dikapitalkan lewat fungsi tampil_*."""
 
 TITHI = ["Pꭉaŧama", "Dwitīyā", "Tꭉétỿa", "Catur̀ŧī", "Pañcamī", "Ṣaṣṭī", "Saptamī", "Äṣṭamī", "Nawamī", "Dašamī", "Ë́kādašī", "Dwādašī", "Tꭉayodašī", "Catur̀dašī", "Pañcadašī"]
 NAKSATRA = ["äšwini", "ƀaraṇī", "kr̥t͟tikā", "rohiṇī", "mr̥gašīr̀ṣa", "ǟr̀dꭉā", "punar̀wasu", "puṣỿa", "ǟšléṣā", "maǥā", "pūr̀w͟wa⹝ꝑalguṇī", "üttara⹝ꝑalguṇī", "hasta", "citꭉā", "swāti", "wišāꝁā", "änurāđā", "jỿéṣŧ̣ā", "mūla", "pūr̀w͟wa⹝ǟṣāđ̣ā", "üttara⹝ǟṣāđ̣ā", "šꭉāwaṇa", "đaniṣŧ̣ā", "šataƀiṣā", "pūr̀w͟wa⹝ƀādꭉapada", "üttara⹝ƀādꭉapada", "réwatī"]
@@ -14,3 +14,46 @@ KARANA_TETAP = {1: "Kimtuǥna", 58: "Sakuni", 59: "Catuspada", 60: "Naga"}
 def nama_karana(k: int) -> str:
     """Karana ke-k (1-60): 1 dan 58-60 tetap, 2-57 siklus tujuh karana bergerak."""
     return KARANA_TETAP.get(k) or KARANA_BERGERAK[(k - 2) % 7]
+
+
+# Label unsur (ejaan label pada tab "Tiŧi & Pañcāṅga" di JS; "Saṅkꭉānti" untuk rasi Matahari menurut pemilik proyek)
+LABEL = {'tithi': 'Tiŧi', 'paksa': 'Pakṣa', 'masa': 'Māsa', 'nakshatra': 'Nakṣatꭉa', 'yoga': 'Yoga', 'karana': 'Karaṇa', 'sankranti': 'Saṅkꭉānti',
+         'wara': 'Wāra'}
+
+
+def kapital(nama: str) -> str:
+    """Huruf pertama kapital (sebagian nama di daftar sumber ditulis huruf kecil)."""
+    return nama[:1].upper() + nama[1:]
+
+
+def tithi(n: int) -> str:
+    """Nama tithi ke-n (1-30); 15 nama berulang tiap paksa (15 dan 30 sama-sama Pañcadašī, seperti di JS)."""
+    return kapital(TITHI[(n - 1) % 15])
+
+
+def nakshatra(n: int) -> str:
+    return kapital(NAKSATRA[(n - 1) % 27])
+
+
+def yoga(n: int) -> str:
+    return kapital(YOGA[(n - 1) % 27])
+
+
+def karana(k: int) -> str:
+    """Karana ke-k (1-60)."""
+    return kapital(nama_karana(k))
+
+
+def masa(n: int) -> str:
+    """Bulan Saka ke-n (Caitra = 1)."""
+    return kapital(MASA[(n - 1) % 12])
+
+
+def rasi(n: int) -> str:
+    """Rasi sidereal ke-n (Meša = 1)."""
+    return kapital(RASI[(n - 1) % 12])
+
+
+def paksa(tithi_no: int) -> str:
+    """Šukla untuk tithi 1-15, Kr̥ṣṇa untuk 16-30."""
+    return PAKSA[0 if tithi_no <= 15 else 1]

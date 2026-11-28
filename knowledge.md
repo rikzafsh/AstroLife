@@ -262,7 +262,10 @@ Empat baris, masing-masing satu tanggal ringkas dengan tombol rincian (`falak_se
 - **Hijriah (AH)**: satu tanggal menurut kriteria di Pengaturan; rincian: "Kalender aritmetis (hisab urfi)" tipe I–IV (epoch sesuai form) dan "Kalender astronomis (hisab hakiki)" kriteria lainnya; tanpa hari/pasaran.
 - **Jawa Mataraman (AJ)**: tanggal tanpa nama tahun; rincian: nama tahun, nama windu, kurup.
   Kurup = singkatan hari+pasaran 1 Sura tahun Alip pertama siklus 120 tahun (1867 → Asapon, 1747 → Aboge). Nama windu (Kuntara, Sengara, Sancaya, Adi; bergilir 4) **dijangkarkan pada contoh pengguna (1960 = Sancaya)**, belum dicocokkan dengan sumber lain.
-- **Jawa Kuno (AS)**: `{tithi}{š|k} {bulan Saka} {tahun Saka} AS`; rincian: tithi, paksa, masa, nakshatra, yoga, karana, rasi Matahari. Ejaan semua unsur ini diambil dari persis-times-js (`app/services/ejaan_jyotisa.py`, aksara Latin-Jawa Kuna), mis. Kar̀t͟tika; š/k = śuklapakṣa/kṛṣṇapakṣa.
+- **Jawa Kuno (AS)**: `{tiŧi}{š|k} {māsa} {tahun Saka} AS`; rincian (label dari `EJ.LABEL`): Tiŧi, Pakṣa, Māsa, Nakṣatꭉa, Yoga, Karaṇa, Saṅkꭉānti (rasi Matahari). Tiŧi/Nakṣatꭉa/Yoga/Karaṇa tampil sebagai `Nama (jam berakhir) → unsur berikutnya`, mis. `Tꭉétỿa (11:22) → Catur̀ŧī`; bila berakhir hari lain, jam berformat `dd/mm HH:MM` (meniru JS).
+  - Ejaan semua unsur bersumber tunggal dari persis-times-js lewat `app/services/ejaan_jyotisa.py` (aksara Latin-Jawa Kuna), dipakai juga oleh `calendar_service`, tabel bulanan, pencari tanggal prasasti, dan KB bot.
+  - Jam berakhir dihitung `calendar_service._batas_berikut` (iterasi sekan) untuk pukul 06:00 lokal (UTC+7 bawaan), bukan terbit Matahari seperti JS; selisih dari JS 1–4 menit pada tes (`TesJamBerakhirJyotisa`, toleransi 5 menit).
+  - Tampilan: kelas `.aksara` (theme.css) memilih Junicode lebih dulu agar huruf dasar dan diakritik satu font; balasan bot membungkus kata berdiakritik langka dengan kelas ini (`aks()` di `bot/index.html`). Font tidak dibundel: tanpa Junicode/Gentium Plus/Charis SIL terpasang, sebagian huruf (mis. ꞓ, ꭉ) dapat tampil sebagai kotak.
 
 ## Beranda & Pengaturan lokasi (pembaruan)
 - Kartu Modul memakai ikon Lucide yang sama dengan menu atas (telescope, sparkles, calendar, compass, bot); label status ("Siap"/"Dalam pengembangan") dihapus di Beranda dan Tentang Proyek.

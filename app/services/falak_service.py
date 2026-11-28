@@ -193,11 +193,6 @@ _SING_HARI = {'Senin': 'nen', 'Selasa': 'sa', 'Rabu': 'bo', 'Kamis': 'mis', 'Jum
 _SING_PASARAN = {'Legi': 'gi', 'Pahing': 'hing', 'Pon': 'pon', 'Wage': 'ge', 'Kliwon': 'won'}
 
 
-def _kapital(nama: str) -> str:
-    """Huruf pertama kapital (sebagian nama di daftar sumber JS ditulis huruf kecil)."""
-    return nama[:1].upper() + nama[1:]
-
-
 def tanggal_julian(cjdn: int) -> tuple:
     """CJDN → (tahun, bulan, hari) kalender Julian (proleptik, juga untuk tanggal modern)."""
     c = cjdn + 1524
@@ -241,17 +236,15 @@ def padanan(cjdn: int, out: dict, epoch: int, kabisat: int) -> dict:
           'rincian': [{'nama': 'Nama tahun', 'teks': w['tahun_windu']}, {'nama': 'Nama windu', 'teks': windu}, {'nama': 'Kurup', 'teks': ku['nama']}]}
     jy = out.get('jyotisa')
     if jy:
-        # Ejaan unsur jyotisa mengikuti JS (ejaan_jyotisa); š/k = singkatan śuklapakṣa/kṛṣṇapakṣa
-        paksa = EJ.PAKSA[0 if jy['tithi_no'] <= 15 else 1]
-        masa = EJ.MASA[jy['bulan_saka_no'] - 1]
-        a_s = {'ringkas': f"{jy['tithi_paksa']}{paksa[0].lower()} {masa} {jy['tahun_saka']} AS",
-               'rincian': [{'nama': 'Tithi', 'teks': f"{_kapital(EJ.TITHI[(jy['tithi_no'] - 1) % 15])} (ke-{jy['tithi_paksa']})"},
-                           {'nama': 'Paksa', 'teks': paksa},
-                           {'nama': 'Masa (bulan Saka)', 'teks': masa},
-                           {'nama': 'Nakshatra', 'teks': f"{_kapital(EJ.NAKSATRA[jy['nakshatra_no'] - 1])} (ke-{jy['nakshatra_no']})"},
-                           {'nama': 'Yoga', 'teks': f"{_kapital(EJ.YOGA[jy['yoga_no'] - 1])} (ke-{jy['yoga_no']})"},
-                           {'nama': 'Karana', 'teks': _kapital(EJ.nama_karana(jy['karana_no']))},
-                           {'nama': 'Rasi Matahari', 'teks': _kapital(EJ.RASI[jy['rasi_no'] - 1])}]}
+        # Ejaan & label unsur jyotisa mengikuti JS (ejaan_jyotisa); š/k = singkatan śuklapakṣa/kṛṣṇapakṣa
+        def unsur(kunci: str) -> str:                   # "Catur̀ŧī (11:12) → Pañcamī"
+            return f"{jy[kunci]} ({jy['akhir'][kunci]}) → {jy['berikut'][kunci]}"
+        L = EJ.LABEL
+        a_s = {'ringkas': f"{jy['tithi_paksa']}{jy['paksa_pendek']} {jy['bulan_saka']} {jy['tahun_saka']} AS",
+               'rincian': [{'nama': L['tithi'], 'teks': unsur('tithi')}, {'nama': L['paksa'], 'teks': jy['paksa']},
+                           {'nama': L['masa'], 'teks': jy['bulan_saka']}, {'nama': L['nakshatra'], 'teks': unsur('nakshatra')},
+                           {'nama': L['yoga'], 'teks': unsur('yoga')}, {'nama': L['karana'], 'teks': unsur('karana')},
+                           {'nama': L['sankranti'], 'teks': jy['rasi_matahari']}]}
     else:
         a_s = None
     return {'ad': ad, 'ah': ah, 'aj': aj, 'as': a_s}

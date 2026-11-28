@@ -112,9 +112,12 @@ class TesPadananRingkas(unittest.TestCase):
         self.assertEqual(p['ah']['kriteria'][-1]['teks'], '18 Jumadilakhir 1448 AH')     # KHGT
         self.assertEqual(len(p['ah']['aritmetis']), 4)
         self.assertNotIn('hari_pasaran', p['ah'])
-        nama = [x['nama'] for x in p['as']['rincian']]
-        self.assertEqual(nama, ['Tithi', 'Paksa', 'Masa (bulan Saka)', 'Nakshatra', 'Yoga', 'Karana', 'Rasi Matahari'])   # tanpa fase/elongasi/ayanamsa
-        self.assertEqual([x['teks'] for x in p['as']['rincian']][1:3], ['Kr̥ṣṇa', 'Kar̀t͟tika'])
+        r = {x['nama']: x['teks'] for x in p['as']['rincian']}
+        self.assertEqual(list(r), ['Tiŧi', 'Pakṣa', 'Māsa', 'Nakṣatꭉa', 'Yoga', 'Karaṇa', 'Saṅkꭉānti'])   # label & ejaan JS; tanpa fase/elongasi/ayanamsa
+        self.assertEqual((r['Pakṣa'], r['Māsa']), ('Kr̥ṣṇa', 'Kar̀t͟tika'))
+        self.assertRegex(r['Tiŧi'], r'^Tꭉétỿa \(\d\d:\d\d\) → Catur̀ŧī$')                              # nama (jam berakhir) → unsur berikutnya
+        self.assertRegex(r['Yoga'], r'^Šuƀa \(\d\d/\d\d \d\d:\d\d\) → Šukla$')                       # berakhir esok hari: ada tanggal
+        self.assertEqual(r['Saṅkꭉānti'], 'Mr̥c⃬ꞓika')
         self.assertTrue(all('ket' not in x for x in p['aj']['rincian']))
         self.assertEqual(sum(x['aktif'] for x in p['ah']['aritmetis']), 1)
 
@@ -190,3 +193,28 @@ class TesCuacaBatch(unittest.TestCase):
              mock.patch('app.routes.observation.fetch_hourly_forecast', create=True, return_value=None):
             j = self.c.post('/observation/api/weather-batch', json={'lat': -7.8, 'lon': 110.4, 'tz': 7, 'items': [{'id': 'a', 'dt': dt}]}).get_json()
         self.assertEqual(j['hasil']['a']['status'], 'tak_tersedia')            # tidak mengarang data
+
+
+class TesJamBerakhirJyotisa(unittest.TestCase):
+    """Jam berakhir unsur dibandingkan dengan nilai dari persis-times-js (Panchanga.tithi/nakshatra/yoga/karana, 06:00 WIB)."""
+    JS = {  # (y, m, d): (tithi, jam, nakshatra, jam, yoga, jam, karana, jam) dari node + js/services/panchanga_service.js
+        (2026, 11, 27): (18, '11:18', 6, '16:38', 23, '28/11 01:21', 36, '11:18'),
+        (2026, 12, 1): (23, '02/12 00:44', 10, '10:30', 27, '13:45', 45, '13:08'),
+        (2027, 3, 15): (7, '12:21', 4, '10:56', 2, '16:07', 14, '12:21'),
+        (2026, 6, 10): (25, '11/06 02:28', 26, '10:51', 3, '08:00', 49, '15:22'),
+    }
+
+    def menit(self, s):
+        jam = s.split()[-1]
+        h, m = map(int, jam.split(':'))
+        tgl = int(s.split('/')[0]) if '/' in s else 0
+        return tgl * 1440 + h * 60 + m
+
+    def test_sama_dengan_js_dalam_5_menit(self):
+        from app.services import astro_core as ac
+        from app.services import calendar_service as cs
+        for (y, m, d), (t, ta, n, na, yg, ya, k, ka) in self.JS.items():
+            j = cs.jyotisa_info(ac.to_jdn(y, m, d))
+            self.assertEqual((j['tithi_no'], j['nakshatra_no'], j['yoga_no'], j['karana_no']), (t, n, yg, k))
+            for kunci, js in (('tithi', ta), ('nakshatra', na), ('yoga', ya), ('karana', ka)):
+                self.assertLessEqual(abs(self.menit(j['akhir'][kunci]) - self.menit(js)), 5, (y, m, d, kunci, j['akhir'][kunci], js))

@@ -116,3 +116,8 @@ html:not(.dark) .theme-switch button[aria-pressed=true] { color:#2a35e2; }
 .pref-radio b { display:block; font-size:.9rem; color:rgb(var(--ink)); }
 .pref-radio small { display:block; font-size:.78rem; color:var(--muted); line-height:1.45; }
 @media (min-width:640px) { .pref-body { grid-template-columns:1fr; } }
+
+
+/* Aksara Latin-Jawa Kuna (nama unsur jyotisa): huruf bergaris/diakritik langka. Urutan font = tumpukan font persis-times-js,
+   tetapi Junicode ditaruh PERTAMA agar huruf dasar dan tandanya berasal dari satu font (fallback per-glyph merusak diakritik). */
+.aksara { font-family: "Junicode", "Gentium Plus", "Charis SIL", "FreeSerif", "Noto Serif", "DejaVu Sans", serif; font-variant-ligatures: none; }

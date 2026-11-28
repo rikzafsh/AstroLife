@@ -15,7 +15,10 @@ Catatan metodologis (juga ditampilkan di UI):
   Surya Siddhanta. Tithi ditentukan pada sekitar matahari terbit lokal (06:00 WIB).
   Bulan adhika/ksaya belum dimodelkan.
 """
+import math
+
 from app.services import astro_core as ac
+from app.services import ejaan_jyotisa as EJ
 
 # ---------------------------------------------------------------------------
 # Nama-nama
@@ -39,21 +42,7 @@ WUKU = ['Sinta', 'Landep', 'Wukir', 'Kurantil', 'Tolu', 'Gumbreg', 'Warigalit', 
         'Prangbakat', 'Bala', 'Wugu', 'Wayang', 'Kulawu', 'Dukut', 'Watugunung']
 SADWARA = ['Tungleh', 'Aryang', 'Warukung', 'Paniron', 'Was', 'Maulu']
 
-TITHI_NAMA = ['Pratipada', 'Dwitiya', 'Tritiya', 'Caturthi', 'Panchami', 'Shashthi', 'Saptami',
-              'Ashtami', 'Navami', 'Dashami', 'Ekadashi', 'Dwadashi', 'Trayodashi', 'Chaturdashi']
-NAKSHATRA = ['Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashira', 'Ardra', 'Punarvasu', 'Pushya',
-             'Ashlesha', 'Magha', 'Purva Phalguni', 'Uttara Phalguni', 'Hasta', 'Chitra', 'Swati',
-             'Vishakha', 'Anuradha', 'Jyeshtha', 'Mula', 'Purva Ashadha', 'Uttara Ashadha', 'Shravana',
-             'Dhanishta', 'Shatabhisha', 'Purva Bhadrapada', 'Uttara Bhadrapada', 'Revati']
-YOGA = ['Vishkambha', 'Priti', 'Ayushman', 'Saubhagya', 'Shobhana', 'Atiganda', 'Sukarma', 'Dhriti',
-        'Shula', 'Ganda', 'Vriddhi', 'Dhruva', 'Vyaghata', 'Harshana', 'Vajra', 'Siddhi', 'Vyatipata',
-        'Variyan', 'Parigha', 'Shiva', 'Siddha', 'Sadhya', 'Shubha', 'Shukla', 'Brahma', 'Indra', 'Vaidhriti']
-KARANA_BERULANG = ['Bava', 'Balava', 'Kaulava', 'Taitila', 'Gara', 'Vanija', 'Vishti']
-# Bulan lunar amanta, ejaan Jawa Kuno (Caitra = 1)
-BULAN_SAKA = ['Caitra', 'Waisakha', 'Jyestha', 'Asadha', 'Srawana', 'Bhadrawada',
-              'Asuji', 'Kartika', 'Margasira', 'Pausa', 'Magha', 'Phalguna']
-RASI = ['Mesha', 'Wrsabha', 'Mithuna', 'Karkata', 'Simha', 'Kanya', 'Tula', 'Wrscika', 'Dhanus',
-        'Makara', 'Kumbha', 'Mina']
+# Nama unsur jyotisa (tithi, nakshatra, yoga, karana, bulan Saka, rasi) memakai ejaan JS: lihat ejaan_jyotisa.py
 
 # Jangkar kalibrasi (fakta historis yang diketahui)
 _ANCHOR_PASARAN_JDN = ac.to_jdn(1945, 8, 17)    # Jumat Legi (Proklamasi Kemerdekaan RI)
@@ -136,74 +125,75 @@ def javanese_info(jdn: int) -> dict:
 # ---------------------------------------------------------------------------
 # Jyotisa / Saka
 # ---------------------------------------------------------------------------
-def tithi_name(n: int) -> str:
-    """n = 1..30"""
-    if n == 15:
-        return 'Purnama'
-    if n == 30:
-        return 'Amawasya'
-    return TITHI_NAMA[(n - 1) % 15]
+def _batas_berikut(f, lebar: float, laju: float, jd: float) -> float:
+    """JD saat sudut f(jd) mencapai batas unsur berikutnya (kelipatan `lebar` derajat); `laju` = perkiraan derajat/hari.
+    Iterasi sekan: selisih sudut (dinormalkan ke -180..180) dibagi laju, biasanya konvergen dalam 3-4 langkah."""
+    target = (math.floor(f(jd) / lebar) + 1) * lebar
+    t = jd
+    for _ in range(10):
+        sel = (target - f(t) + 180.0) % 360.0 - 180.0
+        t += sel / laju
+        if abs(sel) < 1e-6:
+            break
+    return t
 
 
-def karana_name(k: int) -> str:
-    """k = 1..60 (setengah tithi)"""
-    if k == 1:
-        return 'Kimstughna'
-    if k == 58:
-        return 'Shakuni'
-    if k == 59:
-        return 'Chatushpada'
-    if k == 60:
-        return 'Naga'
-    return KARANA_BERULANG[(k - 2) % 7]
+def _jam_lokal(jd: float, jdn: int, utc_offset: float) -> str:
+    """'HH:MM' bila pada tanggal jdn (waktu lokal), selain itu 'd/mm HH:MM' (format sama dengan tab Tiŧi di JS)."""
+    lokal = jd + utc_offset / 24.0 + 0.5
+    jdn_l = math.floor(lokal)
+    menit = int(round((lokal - jdn_l) * 1440))
+    if menit >= 1440:                                   # pembulatan melewati tengah malam
+        jdn_l, menit = jdn_l + 1, menit - 1440
+    jam = f'{menit // 60:02d}:{menit % 60:02d}'
+    if jdn_l == jdn:
+        return jam
+    _, bln, tgl, _ = ac.from_jdn(jdn_l)
+    return f'{tgl:02d}/{bln:02d} {jam}'
 
 
 def jyotisa_info(jdn: int, utc_offset: float = 7.0, local_hour: float = 6.0) -> dict:
-    """Unsur panchanga pada jam lokal tertentu (default 06:00, kira-kira matahari terbit di Jawa)."""
+    """Unsur panchanga pada jam lokal tertentu (default 06:00, kira-kira matahari terbit di Jawa).
+    Nama unsur berejaan JS (ejaan_jyotisa). `akhir` = jam berakhirnya tiap unsur, `berikut` = unsur sesudahnya."""
     jd = ac.jd_from_jdn(jdn, local_hour - utc_offset)
-    sun = ac.sun_position(jd)['longitude']
-    moon = ac.moon_longitude(jd)
-    ay = ac.lahiri_ayanamsa(jd)
-    sun_s, moon_s = ac.norm360(sun - ay), ac.norm360(moon - ay)
-    elong = ac.norm360(moon - sun)
 
+    def sid_sun(t): return ac.norm360(ac.sun_position(t)['longitude'] - ac.lahiri_ayanamsa(t))
+    def sid_moon(t): return ac.norm360(ac.moon_longitude(t) - ac.lahiri_ayanamsa(t))
+    def elongasi(t): return ac.norm360(ac.moon_longitude(t) - ac.sun_position(t)['longitude'])
+    def jumlah(t): return ac.norm360(sid_sun(t) + sid_moon(t))
+
+    sun_s, moon_s, elong = sid_sun(jd), sid_moon(jd), elongasi(jd)
     tithi_n = int(elong // 12) + 1                    # 1..30
     tithi_paksa = tithi_n if tithi_n <= 15 else tithi_n - 15
-    nak = int(moon_s // (360 / 27))
-    yoga = int(ac.norm360(sun_s + moon_s) // (360 / 27))
-    karana = int(elong // 6) + 1
+    nak = int(moon_s // (360 / 27)) + 1               # 1..27
+    yoga = int(jumlah(jd) // (360 / 27)) + 1          # 1..27
+    karana = int(elong // 6) + 1                      # 1..60
 
     # Bulan lunar amanta: ditentukan oleh rasi Matahari saat bulan baru terakhir
     nm = ac.prev_new_moon(jd)
-    sun_nm = ac.norm360(ac.sun_position(nm)['longitude'] - ac.lahiri_ayanamsa(nm))
-    rasi_idx = int(sun_nm // 30)
+    rasi_idx = int(ac.norm360(ac.sun_position(nm)['longitude'] - ac.lahiri_ayanamsa(nm)) // 30)
     bulan_no = (rasi_idx + 1) % 12 + 1
     gy, gm, _, _ = ac.from_jdn(jdn)
     saka = gy - 79 if (gm <= 4 and bulan_no >= 10) else gy - 78
-    paksa_pendek = 'Sukla' if tithi_n <= 15 else 'Krsna'
 
+    # batas berakhir tiap unsur (derajat/hari rata-rata: elongasi 12,19; nakshatra 13,18; jumlah Matahari+Bulan 14,17)
+    akhir = {'tithi': _batas_berikut(elongasi, 12, 12.19, jd), 'nakshatra': _batas_berikut(sid_moon, 360 / 27, 13.18, jd),
+             'yoga': _batas_berikut(jumlah, 360 / 27, 14.17, jd), 'karana': _batas_berikut(elongasi, 6, 12.19, jd)}
     return {
-        'tithi_no': tithi_n,
-        'tithi': tithi_name(tithi_n),
-        'tithi_paksa': tithi_paksa,
-        'paksa': 'Sukla (menaik)' if tithi_n <= 15 else 'Krsna (menurun)',
-        'paksa_pendek': paksa_pendek,
-        'nakshatra': NAKSHATRA[nak],
-        'nakshatra_no': nak + 1,
-        'yoga': YOGA[yoga],
-        'yoga_no': yoga + 1,
-        'karana': karana_name(karana),
-        'karana_no': karana,
-        'bulan_saka': BULAN_SAKA[bulan_no - 1],
-        'bulan_saka_no': bulan_no,
-        'tahun_saka': saka,
-        'rasi_matahari': RASI[int(sun_s // 30)],
-        'rasi_no': int(sun_s // 30) + 1,
+        'tithi_no': tithi_n, 'tithi': EJ.tithi(tithi_n), 'tithi_paksa': tithi_paksa,
+        'paksa': EJ.paksa(tithi_n), 'paksa_pendek': EJ.paksa(tithi_n)[0].lower(),            # š / k
+        'nakshatra': EJ.nakshatra(nak), 'nakshatra_no': nak,
+        'yoga': EJ.yoga(yoga), 'yoga_no': yoga,
+        'karana': EJ.karana(karana), 'karana_no': karana,
+        'bulan_saka': EJ.masa(bulan_no), 'bulan_saka_no': bulan_no, 'tahun_saka': saka,
+        'rasi_matahari': EJ.rasi(int(sun_s // 30) + 1), 'rasi_no': int(sun_s // 30) + 1,
+        'akhir': {k: _jam_lokal(v, jdn, utc_offset) for k, v in akhir.items()},
+        'berikut': {'tithi': EJ.tithi(tithi_n % 30 + 1), 'nakshatra': EJ.nakshatra(nak % 27 + 1), 'yoga': EJ.yoga(yoga % 27 + 1),
+                    'karana': EJ.karana(karana % 60 + 1)},
         'elongasi': round(elong, 2),
         'fase_bulan': ac.moon_phase_name(elong),
-        'ayanamsa': round(ay, 3),
-        'teks': f"Saka {saka}, {BULAN_SAKA[bulan_no - 1]}, {paksa_pendek}-paksa, "
-                f"tithi {tithi_paksa} ({tithi_name(tithi_n)}), nakshatra {NAKSHATRA[nak]}",
+        'ayanamsa': round(ac.lahiri_ayanamsa(jd), 3),
+        'teks': f"Saka {saka}, {EJ.masa(bulan_no)}, {EJ.paksa(tithi_n)} pakṣa, tithi {tithi_paksa} ({EJ.tithi(tithi_n)}), nakṣatꭉa {EJ.nakshatra(nak)}",
     }
 
 
@@ -319,7 +309,7 @@ def find_saka_date(saka_year: int, bulan: int, paksa: str, tithi: int,
     for jdn in range(start, end):
         j = jyotisa_info(jdn)
         if (j['tahun_saka'] == saka_year and j['bulan_saka_no'] == bulan
-                and j['paksa_pendek'].lower() == paksa and j['tithi_paksa'] == tithi):
+                and j['paksa_pendek'] == {'sukla': 'š', 'krsna': 'k'}[paksa] and j['tithi_paksa'] == tithi):
             wd = HARI[ac.weekday_index(jdn)]
             pas = PASARAN[pasaran_index(jdn)]
             cands.append({
