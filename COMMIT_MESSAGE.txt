@@ -1,9 +1,7 @@
-Beranda: waktu salat sekarang + hitung mundur dan prasasti Jawa Kuno real-time
+Beranda: sejajarkan grid baris kedua dan perbesar huruf prasasti
 
-- langit_service: salat_sekarang (waktu berlaku & salat wajib berikutnya) dan prasasti (meniru teks() JS)
-- GET /api/langit-sekarang; kartu "Waktu salat sekarang" dan "Penanggalan Jawa Kuno" di "Langit hari ini"
-- ejaan_jyotisa: tambah VARA, SADWARA, PANCAWARA, WUKU, DEWATA, MANDALA, MUHURTA
-- tes_langit: cocok dengan JS (māsa, adhika, tahun Śaka, wuku, lagna) dan perilaku salat; knowledge.md diperbarui
+- .now.dua memakai tiga kolom sama seperti baris atas; kartu prasasti span 2 kolom (mobile: satu kolom)
+- ukuran huruf prasasti 15px -> 20px (18px di layar sempit)
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_016uW7hyNHrdGrJ8wL2ymEgv
