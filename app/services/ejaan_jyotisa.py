@@ -57,3 +57,13 @@ def rasi(n: int) -> str:
 def paksa(tithi_no: int) -> str:
     """Šukla untuk tithi 1-15, Kr̥ṣṇa untuk 16-30."""
     return PAKSA[0 if tithi_no <= 15 else 1]
+
+
+# Unsur wāra/pawukon, dewata, maṇḍala, muhūrta untuk 'prasasti' (disalin dari PN; JS menurunkannya jadi huruf kecil saat dipakai)
+VARA = ["Raditỿa", "Soma", "äṅgara", "Buđa", "Wr̥haspati", "Šukꭉa", "Šanꜽšcara"]
+SADWARA = ["Tuŋlꜽ", "Hariyaŋ", "Wurukuŋ", "Panir̀w͟wan⸝", "Wās⸝", "Mawulu"]
+PANCAWARA = ["Ümanis⸝", "Pahiŋ", "Pon", "Wagꜽ", "Kaliww̭ͧan⸝"]
+WUKU = ["Sinta", "Landĕp⸝", "Wukir⸝", "Kurantil⸝", "Tolu", "Gumbr̥ᵉ̆g", "Wariga", "Warigadỿan⸝", "Juluŋwaṅi", "Suṅsaŋ", "Duṅulan⸝", "Kuniṅan⸝", "Laṅkir⸝", "Maḍasiha", "Juluŋpujut⸝", "Pahaŋ", "Kuruwĕlut⸝", "Marakiḥ", "Tambir⸝", "Maḍaŋkuṅan⸝", "Mahatal⸝", "Wuyꜽ", "Manahil⸝", "Praŋbakat⸝", "Bala", "Wugu", "Wayaŋ", "Kulawu", "Ḍukut⸝", "Watugunuŋ"]
+DEWATA = ["Äšwini", "Yama", "Ägnī", "Bꭉahmā", "Candꭉa", "Šiwa", "Ǟditỿa", "Br̥haspati", "Nāga", "Pitara", "Ƀagā", "Ǟr̀y⃭ỿamana", "Ǟditỿa", "Wiswakaṙmma", "Wayu", "Ïndrâgni", "Mitꭉa", "Ïndꭉa", "Nꜽr̥̈̄ti", "Jala", "Wišwadéwā", "Wiṣṇu", "Äṣṭawasu", "Warūṇa", "Äjꜽkapāda", "Ähir̀buđnỿa", "Pūṣā"]
+MANDALA = ["Bāyabỿa", "Ǟgnéya", "Ǟgnéya", "Mahe̋ndꭉa", "Bāyabỿa", "Bāruṇỿa", "Bāyabỿa", "Ǟgnéya", "Bāruṇỿa", "Ǟgnéya", "Ǟgnéya", "Bāyabỿa", "Bāyabỿa", "Bāyabỿa", "Bāyabỿa", "Ǟgnéya", "Mahe̋ndꭉa", "Mahe̋ndꭉa", "Bāruṇỿa", "Bāruṇỿa", "Mahe̋ndꭉa", "Mahe̋ndꭉa", "Mahe̋ndꭉa", "Bāruṇỿa", "Mahe̋ndꭉa", "Bāruṇỿa", "Bāruṇỿa"]
+MUHURTA = ["rꜷdꭉa", "šwéta", "mꜽtꭉa", "sāraƀaṭa", "sāwitꭉa", "wꜽrājỿa", "wišwāwasu", "äƀijit⸝", "rꜷhiṇa", "bala", "wijaya", "nꜽriti", "baruṇa", "somỿa", "bago"]

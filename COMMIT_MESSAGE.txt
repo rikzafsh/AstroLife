@@ -1,10 +1,9 @@
-Samakan ejaan jyotisa dengan JS, tampilkan jam berakhir dan unsur berikutnya
+Beranda: waktu salat sekarang + hitung mundur dan prasasti Jawa Kuno real-time
 
-- ejaan_jyotisa.py: sumber tunggal ejaan & label (Tiŧi, Pakṣa, Māsa, Nakṣatꭉa, Yoga, Karaṇa, Saṅkꭉānti)
-- calendar_service: jyotisa_info menghitung waktu berakhir dan unsur berikutnya; perbaiki find_saka_date (š/k)
-- Padanan AS: "Nama (jam) → berikut"; label "Rasi Matahari" menjadi "Saṅkꭉānti"
-- Kelas .aksara (Junicode lebih dulu) di kartu AS dan balasan AstroBot
-- KB kalender-saka-jyotisa.md, knowledge.md diperbarui; tes baru perbandingan jam dengan JS
+- langit_service: salat_sekarang (waktu berlaku & salat wajib berikutnya) dan prasasti (meniru teks() JS)
+- GET /api/langit-sekarang; kartu "Waktu salat sekarang" dan "Penanggalan Jawa Kuno" di "Langit hari ini"
+- ejaan_jyotisa: tambah VARA, SADWARA, PANCAWARA, WUKU, DEWATA, MANDALA, MUHURTA
+- tes_langit: cocok dengan JS (māsa, adhika, tahun Śaka, wuku, lagna) dan perilaku salat; knowledge.md diperbarui
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_016uW7hyNHrdGrJ8wL2ymEgv

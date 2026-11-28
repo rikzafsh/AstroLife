@@ -15,7 +15,7 @@
     <div class="where" id="where">Lokasi: {{ default_location.name }} ({{ '%.2f'|format(default_location.lat|abs) }}°{{ 'S' if default_location.lat < 0 else 'N' }}, {{ '%.2f'|format(default_location.lon|abs) }}°{{ 'E' if default_location.lon >= 0 else 'W' }}) · zona waktu {{ tz_label }}</div>
   </section>
 
-  <div class="sec"><h2>Langit hari ini</h2><span class="muted" style="font-size:12px;">Dihitung saat halaman dibuka, bukan data tetap</span></div>
+  <div class="sec"><h2>Langit hari ini</h2><span class="muted" style="font-size:12px;">Dihitung langsung, bukan data tetap</span></div>
   <section class="now">
     <div class="card">
       <div class="k">Tanggal</div>
@@ -39,6 +39,21 @@
       <div class="k">Cuaca langit malam ini</div>
       <div class="big" id="wx-big">Memuat prakiraan…</div>
       <ul id="wx-list"></ul>
+    </div>
+  </section>
+  <section class="now dua">
+    <div class="card" id="salat-card">
+      <div class="k">Waktu salat sekarang</div>
+      <div class="big" id="salat-kini">Memuat…</div>
+      <ul>
+        <li id="salat-berikut">&nbsp;</li>
+        <li class="hitung" id="salat-hitung"></li>
+        <li id="salat-metode" style="font-size:12px;"></li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="k">Penanggalan Jawa Kuno (gaya prasasti)</div>
+      <p class="prasasti aksara" id="prasasti">Memuat…</p>
     </div>
   </section>
 
@@ -183,9 +198,39 @@
         }
     }
 
-    weather(); upcoming(); hijriah();
+    // ---- waktu salat sekarang (hitung mundur berjalan di peramban) + prasasti Jawa Kuno ----
+    let langitData = null, selisihJam = 0, targetMs = null;
+    const dua = (n) => String(n).padStart(2, '0');
+    async function langit() {
+        const s = P.get().salat, q = P.qsLokasi();
+        q.set('method', s.metode); q.set('ihtiyat', s.ihtiyat); q.set('imsak', s.imsak);
+        try {
+            const j = await (await fetch('{{ url_for("main.api_langit_sekarang") }}?' + q)).json();
+            if (j.status !== 'success') throw new Error(j.message);
+            selisihJam = j.now_ms - Date.now();                                    // samakan jam peramban dengan jam server
+            langitData = j; targetMs = j.salat.berikut ? j.salat.berikut.ms : null;
+            const k = j.salat.sekarang, b = j.salat.berikut;
+            $('salat-kini').textContent = k ? k.nama : 'Tidak tersedia';
+            $('salat-berikut').innerHTML = b ? `Berikutnya: <b>${esc(b.nama)}</b> pukul <b>${jamLokal(b.ms)}</b> ${esc(j.tz_label)}` : 'Waktu salat tidak tersedia di lokasi ini';
+            $('salat-metode').textContent = j.salat.metode;
+            $('prasasti').textContent = j.prasasti.teks;
+        } catch (e) {
+            $('salat-kini').textContent = 'Tidak tersedia'; $('prasasti').textContent = 'Tidak dapat memuat penanggalan.';
+        }
+    }
+    function jamLokal(ms) { const t = new Date(ms + tzLok * 3600e3); return dua(t.getUTCHours()) + ':' + dua(t.getUTCMinutes()); }
+    function detak() {
+        if (targetMs === null) { $('salat-hitung').textContent = ''; return; }
+        const sisa = Math.round((targetMs - (Date.now() + selisihJam)) / 1000);
+        if (sisa <= 0) { targetMs = null; langit(); return; }                      // waktu berganti: ambil keadaan terbaru
+        $('salat-hitung').textContent = `−${dua(Math.floor(sisa / 3600))}:${dua(Math.floor(sisa % 3600 / 60))}:${dua(sisa % 60)}`;
+    }
+    setInterval(detak, 1000); setInterval(langit, 60000);                        // prasasti diperbarui tiap menit
+
+    weather(); upcoming(); hijriah(); langit();
     document.addEventListener('astrolife:prefs', (e) => {
-        if (e.detail.berubah.includes('lokasi')) { bacaLokasi(); weather(); upcoming(); hijriah(); }
+        if (e.detail.berubah.includes('lokasi')) { bacaLokasi(); weather(); upcoming(); hijriah(); langit(); }
+        else if (e.detail.berubah.includes('salat')) langit();
         else if (e.detail.berubah.includes('hijriah')) hijriah();
     });
 })();
