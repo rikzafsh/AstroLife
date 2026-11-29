@@ -57,7 +57,10 @@
 
         <div id="hasil-lahir" class="space-y-6" hidden>
             <div id="kartu-lahir" class="glass-panel rounded-2xl p-5 sm:p-6 space-y-4"></div>
-            <div id="filter" class="flex flex-wrap gap-2" role="group" aria-label="Filter kalender"></div>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div id="filter" class="flex flex-wrap gap-2" role="group" aria-label="Filter kalender"></div>
+                <div id="mode" class="inline-flex rounded-xl p-1 gap-1" style="background:var(--surface-2)" role="group" aria-label="Susunan daftar"></div>
+            </div>
             <div id="grup" class="space-y-6"></div>
         </div>
     </section>
@@ -73,12 +76,12 @@
         </form>
         <div id="hasil-wafat" class="glass-panel rounded-2xl p-5 sm:p-6 space-y-4" hidden>
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <h2 class="text-lg font-bold text-ink aksara" id="w-judul"></h2>
+                <h2 class="text-lg font-bold text-ink" id="w-judul"></h2>
                 <button id="btn-salin" class="ui-btn ui-btn-sm"><i data-lucide="copy" class="w-4 h-4"></i> <span>Salin teks</span></button>
             </div>
             <ol id="w-daftar" class="space-y-3"></ol>
             <p class="text-xs text-slate-500">
-                Hari ke-1 adalah hari wafat; hari ke-n dihitung wafat + (n-1) hari. Mendak = tanggal Jawa yang sama pada tahun Jawa berikutnya.
+                Hari ke-1 adalah hari wafat; hari ke-n dihitung wafat + (n-1) hari. Mendak Pisan dan Mendak Pindo = tanggal Jawa yang sama pada 1 dan 2 tahun Jawa berikutnya.
                 Tanggal Jawa menurut hari sipil (Sultan Agungan, kurup).
             </p>
         </div>
@@ -143,7 +146,7 @@
     $('l-kota').addEventListener('blur', () => $('l-kota-list').classList.add('hidden'));
 
     // ---- ulang tahun ----
-    let data = null, saring = 'semua';
+    let data = null, saring = 'semua', mode = 'kalender';       // mode: kalender (per kalender) | campur (satu daftar, urut terdekat)
     const FILTER = [['semua', 'Semua'], ['masehi', 'Masehi'], ['hijriah', 'Hijriah'], ['jawa', 'Jawa'], ['weton', 'Weton'], ['wuku', 'Wuku'], ['jawakuno', 'Jawa Kuno']];
 
     function blok(judul, nilai, sub, aksara) {
@@ -169,10 +172,11 @@
         k.append(el('div', 'text-[11px] uppercase tracking-wider text-slate-400', 'Prasasti saat lahir'), p);
         if (jk.adhika) k.append(el('p', 'text-xs text-slate-400', 'Lahir pada masa adhika: ulang tahun Jawa Kuno memakai masa biasa (nija) bernama sama.'));
     }
-    function baris(b, kunci) {
+    function baris(b, kunci, tag) {
         const r = el('div', 'baris-ulang py-2'), n = el('div', 'text-xs text-slate-400 pt-1', `ke-${b.ke}`);
-        const isi = el('div', 'space-y-0.5');
-        isi.append(el('div', 'font-semibold text-ink', `${b.hari} ${b.pasaran}, ${b.tanggal}`));
+        const isi = el('div', 'space-y-0.5'), judul = el('div', 'font-semibold text-ink', `${b.hari} ${b.pasaran}, ${b.tanggal}`);
+        if (tag) { const c = el('span', 'ui-chip ml-2 !py-0 !text-[11px] align-middle font-normal', tag); judul.append(c); }
+        isi.append(judul);
         if (b.kalender) isi.append(el('div', 'text-sm text-slate-300' + (kunci === 'jawakuno' ? ' aksara' : ''), b.kalender));
         if (b.berlaku) isi.append(el('div', 'text-xs text-slate-400', `tithi berlaku ${b.berlaku}`));
         if (b.malam) isi.append(el('div', 'text-xs text-slate-400', `dimulai magrib ${b.malam}`));
@@ -180,16 +184,35 @@
         r.append(n, isi);
         return r;
     }
+    const NAMA_PENDEK = {masehi: 'Masehi', hijriah: 'Hijriah', jawa: 'Jawa', weton: 'Weton', wuku: 'Wuku', jawakuno: 'Jawa Kuno'};
     function tampilGrup() {
         const g = $('grup'); g.replaceChildren();
-        for (const x of data.grup) {
-            if (saring !== 'semua' && x.kalender !== saring) continue;
+        const terpilih = data.grup.filter((x) => saring === 'semua' || x.kalender === saring);
+        if (mode === 'campur') {                                    // satu daftar, urut tanggal terdekat (seri: urutan kalender)
+            const semua = terpilih.flatMap((x, i) => x.daftar.map((b) => ({b, k: x.kalender, i}))).sort((p, q) => p.b.iso.localeCompare(q.b.iso) || p.i - q.i);
+            const s = el('section', 'glass-panel rounded-2xl p-5 sm:p-6');
+            s.append(el('h3', 'font-bold text-ink', 'Semua ulang tahun, urut dari yang terdekat'), el('p', 'text-xs text-slate-400 mb-2', 'Label di samping tanggal menunjukkan kalendernya; "ke-N" mengikuti kalender itu.'));
+            if (!semua.length) s.append(el('p', 'text-sm text-slate-400', 'Tidak ada dalam rentang ini.'));
+            semua.forEach(({b, k}) => s.append(baris(b, k, NAMA_PENDEK[k])));
+            g.append(s);
+            return;
+        }
+        for (const x of terpilih) {
             const s = el('section', 'glass-panel rounded-2xl p-5 sm:p-6');
             s.append(el('h3', 'font-bold text-ink', x.judul), el('p', 'text-xs text-slate-400 mb-2', x.keterangan));
             if (!x.daftar.length) s.append(el('p', 'text-sm text-slate-400', 'Tidak ada dalam rentang ini.'));
             x.daftar.forEach((b) => s.append(baris(b, x.kalender)));
             g.append(s);
         }
+    }
+    function tampilMode() {
+        $('mode').replaceChildren(...[['kalender', 'Per kalender', 'layers'], ['campur', 'Campur, urut terdekat', 'list-ordered']].map(([k, n, ikon]) => {
+            const b = el('button', 'tab-btn ui-btn ui-btn-sm'); b.type = 'button'; b.setAttribute('aria-selected', k === mode);
+            const i = el('i'); i.setAttribute('data-lucide', ikon); i.className = 'w-4 h-4'; b.append(i, document.createTextNode(' ' + n));
+            b.addEventListener('click', () => { mode = k; tampilMode(); tampilGrup(); });
+            return b;
+        }));
+        refresh();
     }
     function tampilFilter() {
         $('filter').replaceChildren(...FILTER.map(([k, n]) => {
@@ -207,7 +230,7 @@
         try {
             const r = await fetch(API + 'ulang-tahun?' + q), j = await r.json();
             if (!r.ok) throw new Error(j.message);
-            data = j; $('hasil-lahir').hidden = false; tampilLahir(j.lahir); tampilFilter(); tampilGrup(); refresh();
+            data = j; $('hasil-lahir').hidden = false; tampilLahir(j.lahir); tampilFilter(); tampilMode(); tampilGrup(); refresh();
         } catch (e) { $('l-galat').textContent = e.message || 'Gagal menghitung.'; }
     });
 
@@ -220,11 +243,11 @@
             const r = await fetch(API + 'kematian?tanggal=' + $('w-tanggal').value), j = await r.json();
             if (!r.ok) throw new Error(j.message);
             teksSalin = j.teks;
-            $('w-judul').textContent = j.teks.split('\n')[0];
+            $('w-judul').textContent = j.judul;
             $('w-daftar').replaceChildren(...j.butir.map((b, i) => {
                 const li = el('li', 'rounded-xl p-3 space-y-0.5'); li.style.background = 'var(--surface-2)';
-                li.append(el('div', 'font-semibold text-ink aksara', `${i === 0 ? '🥀 ' : ''}${b.label} ꧇ ${b.weton}`),
-                          el('div', 'text-sm text-slate-300 aksara', `Masèhi : ${b.masehi}`), el('div', 'text-sm text-slate-300 aksara', `Jåwå : ${b.jawa}`));
+                li.append(el('div', 'font-semibold text-ink', `${i === 0 ? '🥀 ' : ''}${b.label} - ${b.weton}`),
+                          el('div', 'text-sm text-slate-300', `Masehi : ${b.masehi}`), el('div', 'text-sm text-slate-300', `Jawa : ${b.jawa}`));
                 if (b.catatan) li.append(el('div', 'text-xs text-slate-400', b.catatan));
                 return li;
             }));

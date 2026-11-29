@@ -12,50 +12,50 @@ from app.services import peringatan_service as PS
 SBY = {'lat': -7.25, 'lon': 112.75, 'elev': 5.0, 'tz': 7.0}
 DARI = date(2026, 11, 29)
 
-# contoh keluaran dari pengguna (wafat 1 Januari 2001); ejaan dan angka harus persis sama
-CONTOH_KEMATIAN = """🗓 Mumulé Kaᶇ Sumaré
+# keluaran untuk wafat 1 Januari 2001 (tanggal & hari identik dengan contoh awal pengguna; hanya ejaan/label yang disederhanakan)
+CONTOH_KEMATIAN = """🗓 Peringatan Kematian
 
-🥀 Gĕblag ꧇ Sĕnèn Pahiᶇ
-`Masèhi : 1 Januari 2001`
-`Jåwå : 5 sawal 1933`
+🥀 Wafat - Senin Pahing
+`Masehi : 1 Januari 2001`
+`Jawa : 5 Sawal 1933`
 
-3 dinå ꧇ Ṛĕbo Wagé
-`Masèhi : 3 Januari 2001`
-`Jåwå : 7 sawal 1933`
+3 hari - Rabu Wage
+`Masehi : 3 Januari 2001`
+`Jawa : 7 Sawal 1933`
 
-7 dinå ꧇ Ṅahad Pon
-`Masèhi : 7 Januari 2001`
-`Jåwå : 11 sawal 1933`
+7 hari - Minggu Pon
+`Masehi : 7 Januari 2001`
+`Jawa : 11 Sawal 1933`
 
-40 dinå ꧇ Jumuwaḥ Ḷĕgi
-`Masèhi : 9 Februari 2001`
-`Jåwå : 15 dulkaṅidaḥ 1933`
+40 hari - Jumat Legi
+`Masehi : 9 Februari 2001`
+`Jawa : 15 Sela 1933`
 
-100 dinå ꧇ Slåså Ḷĕgi
-`Masèhi : 10 April 2001`
-`Jåwå : 16 surå 1934`
+100 hari - Selasa Legi
+`Masehi : 10 April 2001`
+`Jawa : 16 Sura 1934`
 
-Mĕnḍak Pisan ꧇ Jumuwaḥ Ḷĕgi
-`Masèhi : 21 Desember 2001`
-`Jåwå : 5 sawal 1934`
+Mendak Pisan - Jumat Legi
+`Masehi : 21 Desember 2001`
+`Jawa : 5 Sawal 1934`
 
-Mĕnḍak Pindo ꧇ Slåså Kliwon
-`Masèhi : 10 Desember 2002`
-`Jåwå : 5 sawal 1935`
+Mendak Pindo - Selasa Kliwon
+`Masehi : 10 Desember 2002`
+`Jawa : 5 Sawal 1935`
 
-Sèwu dinå ꧇ Sĕtu Ḷĕgi
-`Masèhi : 27 September 2003`
-`Jåwå : 30 ṛĕjĕb 1936`"""
+1000 hari - Sabtu Legi
+`Masehi : 27 September 2003`
+`Jawa : 30 Rejeb 1936`"""
 
 
 class TesKematian(unittest.TestCase):
-    def test_sama_dengan_contoh_pengguna(self):
+    def test_teks_salin(self):
         self.assertEqual(PS.kematian(date(2001, 1, 1))['teks'], CONTOH_KEMATIAN)
 
     def test_hitungan_inklusif_dan_mendak_tanggal_jawa_sama(self):
         b = {x['label']: x for x in PS.kematian(date(2001, 1, 1))['butir']}
-        self.assertEqual((b['3 dinå']['iso'], b['40 dinå']['iso'], b['Sèwu dinå']['iso']), ('2001-01-03', '2001-02-09', '2003-09-27'))
-        self.assertEqual(b['Mĕnḍak Pisan']['jawa'].split()[:2], b['Gĕblag']['jawa'].split()[:2])
+        self.assertEqual((b['3 hari']['iso'], b['40 hari']['iso'], b['1000 hari']['iso']), ('2001-01-03', '2001-02-09', '2003-09-27'))
+        self.assertEqual(b['Mendak Pisan']['jawa'].split()[:2], b['Wafat']['jawa'].split()[:2])
 
     def test_tahun_di_luar_jangkauan(self):
         with self.assertRaises(F.InputError):

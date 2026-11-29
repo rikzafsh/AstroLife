@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 
-{% block title %}Asisten Telegram - AstroLife{% endblock %}
+{% block title %}AstroBot di Telegram - AstroLife{% endblock %}
 
 {% block content %}
 <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
     <div>
         <h1 class="text-3xl font-bold text-ink flex items-center gap-3">
-            <i data-lucide="send" class="w-8 h-8 text-sky-400"></i> Asisten Telegram
+            <i data-lucide="send" class="w-8 h-8 text-sky-400"></i> AstroBot di Telegram
         </h1>
         <p class="text-sm text-slate-400 mt-1">
-            Tanya AstroBot, atur lokasi, dan terima informasi langsung dari Telegram. Tautkan peramban ini agar pengaturan di web dan di Telegram sama.
+            <a href="{{ url_for('bot.index') }}" class="underline">&larr; AstroBot</a> &middot; Tanya AstroBot, atur lokasi, dan terima informasi langsung dari Telegram. Tautkan peramban ini agar pengaturan di web dan di Telegram sama.
         </p>
     </div>
 

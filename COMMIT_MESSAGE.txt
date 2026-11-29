@@ -1,11 +1,10 @@
-Menu Peringatan: ulang tahun multi-kalender dan hari peringatan kematian
+Ringkas navbar, mode tampilan ulang tahun, dan teks kematian berbahasa Indonesia
 
-- /peringatan/: tab Ulang Tahun (Masehi, Hijriah, Jawa, weton 35 hari, wuku 210 hari, Jawa Kuno/tithi) dengan filter kalender
-- hari Hijriah/Jawa berganti saat magrib (jam & lokasi lahir); tithi Jawa Kuno dihitung pada saat lahir, tanggalnya aturan udaya
-- tab Kematian: 3/7/40/100 hari, mendak pisan/pindo, 1000 hari; teks salin ejaan Latin-Jawa (cocok dengan contoh)
-- jyotisa_cari: masa, batas tithi, kemunculan tithi (dibagi dengan prasasti Beranda); ejaan_jawa
-- perbaiki konversi Jawa->Masehi: jawa_ke_cjdn konsisten dengan jd_ke_jawa (sebelumnya selisih 1 hari sejak 1 Sura 1962)
-- tes baru (20), README dan knowledge.md diperbarui
+- Navbar: Asisten digabung ke AstroBot (tombol "Telegram" di halaman AstroBot);
+  hapus tombol Bantuan dan subjudul logo; Pengaturan hanya ikon.
+- Peringatan: pilihan "Per kalender" atau "Campur, urut terdekat" dengan chip kalender.
+- Kematian: ejaan Indonesia tanpa diakritik, fon normal; hapus ejaan_jawa.py.
+- Perbarui tes, knowledge.md, README.md.
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_016uW7hyNHrdGrJ8wL2ymEgv

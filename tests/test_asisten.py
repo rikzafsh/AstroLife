@@ -273,8 +273,10 @@ class TesRuteAsisten(unittest.TestCase):
 
     def test_halaman_dan_menu(self):
         h = self.c.get('/asisten/').get_data(as_text=True)
-        self.assertIn('Asisten Telegram', h)
-        self.assertIn('href="/asisten/"', h)
+        self.assertIn('AstroBot di Telegram', h)
+        self.assertIn('href="/bot/"', h)                                           # kembali ke AstroBot
+        self.assertNotIn('>Asisten<', h)                                           # tidak lagi tab tersendiri di menu utama
+        self.assertIn('href="/asisten/"', self.c.get('/bot/').get_data(as_text=True))
 
 
 if __name__ == '__main__':

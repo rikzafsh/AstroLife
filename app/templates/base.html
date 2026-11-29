@@ -64,8 +64,7 @@
             ('calendar.index', 'Lab Kalender', 'calendar', '--red-500', '/calendar' in cp),
             ('islamic.index', 'Salat & Kiblat', 'compass', '--grn-500', '/islamic' in cp),
             ('peringatan.index', 'Peringatan', 'cake', '--red-500', '/peringatan' in cp),
-            ('bot.index', 'AstroBot', 'bot', '--pri-400', '/bot' in cp),
-            ('asisten.index', 'Asisten', 'send', '--sky-500', '/asisten' in cp),
+            ('bot.index', 'AstroBot', 'bot', '--pri-400', '/bot' in cp or '/asisten' in cp),
         ] %}
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-16 gap-3">
@@ -76,7 +75,7 @@
                     </div>
                     <div class="leading-tight">
                         <span class="font-display text-xl font-bold tracking-tight text-ink">AstroLife</span>
-                        <span class="hidden md:block text-[11px] text-slate-400">Astronomi, Falak &amp; Penanggalan</span>
+                        
                     </div>
                 </a>
 
@@ -94,12 +93,9 @@
                         <button type="button" data-theme-set="auto" aria-pressed="false" title="Ikuti sistem" aria-label="Ikuti pengaturan sistem"><i data-lucide="monitor" class="w-4 h-4"></i></button>
                         <button type="button" data-theme-set="dark" aria-pressed="false" title="Mode gelap" aria-label="Mode gelap"><i data-lucide="moon" class="w-4 h-4"></i></button>
                     </div>
-                    <button type="button" data-open-settings class="ui-btn ui-btn-sm" title="Pengaturan lokasi, waktu salat, dan kalender Hijriah" aria-haspopup="dialog">
-                        <i data-lucide="sliders-horizontal" class="w-4 h-4 text-sky-400"></i><span class="hidden 2xl:inline">Pengaturan</span>
+                    <button type="button" data-open-settings class="ui-btn ui-btn-sm" title="Pengaturan lokasi, waktu salat, dan kalender Hijriah" aria-label="Pengaturan" aria-haspopup="dialog">
+                        <i data-lucide="sliders-horizontal" class="w-4 h-4 text-sky-400"></i>
                     </button>
-                    <a href="{{ url_for('bot.index') }}" class="hidden 2xl:inline-flex ui-btn ui-btn-sm" title="Tanya AstroBot">
-                        <i data-lucide="help-circle" class="w-4 h-4 text-sky-400"></i><span>Bantuan</span>
-                    </a>
                     <button id="mobile-menu-btn" type="button" class="xl:hidden ui-btn ui-btn-sm !px-2.5" aria-label="Buka menu" aria-expanded="false" aria-controls="mobile-menu">
                         <i data-lucide="menu" class="w-5 h-5"></i>
                     </button>

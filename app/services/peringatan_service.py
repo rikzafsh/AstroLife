@@ -17,7 +17,6 @@ from app.persis import core, hisab
 from app.persis import kalender as pk
 from app.services import astro_core as ac
 from app.services import calendar_service as cs
-from app.services import ejaan_jawa as EJW
 from app.services import ejaan_jyotisa as EJ
 from app.services import jyotisa_cari as JC
 from app.services import langit_service
@@ -246,9 +245,10 @@ def _nama_kriteria(kunci: str) -> str:
 
 
 # ── kematian ────────────────────────────────────────────────────────
-HARI_PERINGATAN = (('Gĕblag', 1), ('3 dinå', 3), ('7 dinå', 7), ('40 dinå', 40), ('100 dinå', 100))
-MENDAK = (('Mĕnḍak Pisan', 1), ('Mĕnḍak Pindo', 2))
-SEWU = ('Sèwu dinå', 1000)
+JUDUL_KEMATIAN, PENANDA, PEMISAH = '🗓 Peringatan Kematian', '🥀', '-'
+HARI_PERINGATAN = (('Wafat', 1), ('3 hari', 3), ('7 hari', 7), ('40 hari', 40), ('100 hari', 100))
+MENDAK = (('Mendak Pisan', 1), ('Mendak Pindo', 2))
+SEWU = ('1000 hari', 1000)
 
 
 def kematian(d: date) -> dict:
@@ -259,8 +259,8 @@ def kematian(d: date) -> dict:
     def tambah(label: str, cj: int, catatan: str = '') -> None:
         hari, pas = _hari_pasaran(cj)
         j = _jawa(cj)
-        butir.append({'label': label, 'iso': _tgl(cj).isoformat(), 'weton': EJW.weton(hari, pas), 'hari': hari, 'pasaran': pas,
-                      'masehi': _masehi(cj), 'jawa': EJW.tanggal_jawa(j['tgl'], j['bln'], j['thn']), 'catatan': catatan})
+        butir.append({'label': label, 'iso': _tgl(cj).isoformat(), 'weton': f'{hari} {pas}', 'hari': hari, 'pasaran': pas,
+                      'masehi': _masehi(cj), 'jawa': f"{j['tgl']} {cs.BULAN_JAWA[j['bln'] - 1]} {j['thn']}", 'catatan': catatan})
 
     for label, n in HARI_PERINGATAN:
         tambah(label, cj0 + n - 1)
@@ -268,14 +268,14 @@ def kematian(d: date) -> dict:
     for label, n in MENDAK:
         cj, dijepit = _jawa_ke_cjdn(asal['tgl'], asal['bln'], asal['thn'] + n)
         tambah(label, cj, 'Bulan itu hanya 29 hari: dijepit ke hari terakhir.' if dijepit else '')
-    tambah(SEWU[0], cj0 + SEWU[1] - 1)
-    return {'butir': butir, 'teks': teks_kematian(butir)}
+    tambah(*SEWU[:1], cj0 + SEWU[1] - 1)
+    return {'judul': JUDUL_KEMATIAN, 'butir': butir, 'teks': teks_kematian(butir)}
 
 
 def teks_kematian(butir: list) -> str:
     """Teks siap salin (gaya WhatsApp/Telegram: tanggal dalam `monospasi`)."""
     blok = []
     for i, b in enumerate(butir):
-        awal = f"{EJW.PENANDA} " if i == 0 else ''
-        blok.append(f"{awal}{b['label']} {EJW.PEMISAH} {b['weton']}\n`{EJW.LABEL_MASEHI} : {b['masehi']}`\n`{EJW.LABEL_JAWA} : {b['jawa']}`")
-    return EJW.JUDUL + '\n\n' + '\n\n'.join(blok)
+        awal = f'{PENANDA} ' if i == 0 else ''
+        blok.append(f"{awal}{b['label']} {PEMISAH} {b['weton']}\n`Masehi : {b['masehi']}`\n`Jawa : {b['jawa']}`")
+    return JUDUL_KEMATIAN + '\n\n' + '\n\n'.join(blok)
