@@ -375,3 +375,32 @@ class TesPeringatanBot(unittest.TestCase):
         profil.simpan_orang(self.db, self.u['id'], 'Kakek', 'wafat', '2001-01-01')
         profil.hapus_pengguna(self.db, self.u['id'])
         self.assertEqual(self.db.execute('SELECT COUNT(*) FROM orang').fetchone()[0], 0)
+
+
+class TesPengingatSalat(unittest.TestCase):
+    def setUp(self):
+        self.db, self.k = D.buka(':memory:'), KlienPalsu()
+        self.addCleanup(self.db.close)
+        self.t = datetime(2026, 11, 29, 4, 0, tzinfo=timezone.utc)           # 11:00 WIB; Zuhur Yogyakarta 11:28
+        self.a = perintah.Asisten(self.db, self.k, sekarang=lambda: self.t)
+        self.u = profil.pengguna_telegram(self.db, 5, 'Budi')
+
+    def test_perintah(self):
+        self.a.tangani(pesan('/pengingatsalat 15'))
+        self.assertEqual(profil.preferensi(self.db, self.u['id'])['salat_menit'], 15)
+        self.a.tangani(pesan('/pengingatsalat 999')); self.assertEqual(profil.preferensi(self.db, self.u['id'])['salat_menit'], 15)
+        self.a.tangani(pesan('/pengingatsalat mati')); self.assertEqual(profil.preferensi(self.db, self.u['id'])['salat_menit'], 0)
+
+    def test_kirim_sekali_dalam_jendela(self):
+        from asisten.pengingat import jalankan_pengingat_salat as J
+        profil.simpan_preferensi(self.db, self.u['id'], salat_menit=15)
+        self.assertEqual(J(self.db, self.k, self.t), 0)                                      # Zuhur masih 28 menit lagi
+        t2 = self.t + timedelta(minutes=20)                                                  # 11:20 WIB: 8 menit sebelum Zuhur
+        self.assertEqual(J(self.db, self.k, t2), 1)
+        self.assertIn('Zuhur', self.k.teks()); self.assertIn('menit lagi', self.k.teks())
+        self.assertEqual(J(self.db, self.k, t2 + timedelta(minutes=1)), 0)                   # tidak berulang
+        self.assertEqual(J(self.db, self.k, t2 + timedelta(minutes=40)), 0)                  # sesudah Zuhur: Asar masih jauh
+
+    def test_mati_secara_bawaan(self):
+        from asisten.pengingat import jalankan_pengingat_salat as J
+        self.assertEqual(J(self.db, self.k, self.t + timedelta(minutes=20)), 0)

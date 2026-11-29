@@ -1,10 +1,8 @@
-Bot Telegram fase 2: simpan lahir/wafat, peringatan terdekat, dan pengingat harian
+Bot Telegram: pengingat sebelum waktu salat
 
-- Migrasi V2: tabel orang, pengingat_log, preferensi.pengingat/jam_pengingat.
-- Perintah baru: /ultah, /wafat, /daftar, /lupakan, /peringatan, /pengingat.
-- asisten/peringatan_bot.py (baca tanggal, kumpulkan kejadian) dan asisten/pengingat.py
-  (ringkasan harian pada hari H, 1, 3, 7 hari sebelumnya; dipanggil tiap menit dari loop bot).
-- Tes dan knowledge.md diperbarui.
+- Migrasi V3: preferensi.salat_menit dan tabel salat_log.
+- Perintah /pengingatsalat 15|mati; pengingat sekali per waktu salat wajib.
+- Dipanggil tiap menit dari loop bot; tes dan knowledge.md diperbarui.
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_016uW7hyNHrdGrJ8wL2ymEgv

@@ -67,13 +67,13 @@ def simpan_lokasi_utama(db, pid: int, nama: str, lat: float, lon: float, elev: f
 
 
 def preferensi(db, pid: int) -> dict:
-    r = db.execute('SELECT metode, ihtiyat, imsak, kriteria, pengingat, jam_pengingat FROM preferensi WHERE pengguna_id = ?', (pid,)).fetchone()
-    return dict(r) if r else {'metode': 'persatuanIslam', 'ihtiyat': 2, 'imsak': 10, 'kriteria': 'aritmetis', 'pengingat': 0, 'jam_pengingat': '06:00'}
+    r = db.execute('SELECT metode, ihtiyat, imsak, kriteria, pengingat, jam_pengingat, salat_menit FROM preferensi WHERE pengguna_id = ?', (pid,)).fetchone()
+    return dict(r) if r else {'metode': 'persatuanIslam', 'ihtiyat': 2, 'imsak': 10, 'kriteria': 'aritmetis', 'pengingat': 0, 'jam_pengingat': '06:00', 'salat_menit': 0}
 
 
 def simpan_preferensi(db, pid: int, **nilai) -> None:
     """Ubah sebagian preferensi (metode, ihtiyat, imsak, kriteria, pengingat, jam_pengingat). Kunci lain diabaikan."""
-    sah = {k: v for k, v in nilai.items() if k in ('metode', 'ihtiyat', 'imsak', 'kriteria', 'pengingat', 'jam_pengingat') and v is not None}
+    sah = {k: v for k, v in nilai.items() if k in ('metode', 'ihtiyat', 'imsak', 'kriteria', 'pengingat', 'jam_pengingat', 'salat_menit') and v is not None}
     if not sah:
         return
     with db:
@@ -132,6 +132,19 @@ def catat_pengingat(db, pid: int, tanggal: str) -> None:
     with db:
         db.execute('INSERT OR IGNORE INTO pengingat_log (pengguna_id, tanggal) VALUES (?, ?)', (pid, tanggal))
         db.execute('DELETE FROM pengingat_log WHERE pengguna_id = ? AND tanggal < date(?, "-30 days")', (pid, tanggal))
+
+
+def pengguna_pengingat_salat(db) -> list:
+    return [dict(r) for r in db.execute('SELECT p.id, p.telegram_chat_id, f.* FROM pengguna p JOIN preferensi f ON f.pengguna_id = p.id '
+                                        'WHERE p.aktif = 1 AND f.salat_menit > 0 AND p.telegram_chat_id IS NOT NULL')]
+
+
+def catat_salat(db, pid: int, kunci: str) -> bool:
+    """True bila kunci ini baru dicatat (belum pernah diingatkan)."""
+    with db:
+        baru = db.execute('INSERT OR IGNORE INTO salat_log (pengguna_id, kunci) VALUES (?, ?)', (pid, kunci)).rowcount > 0
+        db.execute('DELETE FROM salat_log WHERE pengguna_id = ? AND rowid NOT IN (SELECT rowid FROM salat_log WHERE pengguna_id = ? ORDER BY rowid DESC LIMIT 20)', (pid, pid))
+    return baru
 
 
 # ── tautan web ──────────────────────────────────────────────────────

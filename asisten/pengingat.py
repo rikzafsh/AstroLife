@@ -3,6 +3,8 @@ peringatan kematian yang jatuh hari ini, besok, 3 hari lagi, atau 7 hari lagi. T
 import logging
 from datetime import datetime, timedelta, timezone
 
+from app.persis import salat
+from app.services import langit_service
 from asisten import peringatan_bot as PB, profil
 from asisten.telegram import GalatTelegram
 
@@ -36,4 +38,29 @@ def jalankan_pengingat(db, klien, sekarang=None) -> int:
                 profil.tandai_tidak_aktif(db, u['telegram_chat_id'])
         except Exception:
             log.exception('Pengingat gagal untuk pengguna %s', u['id'])
+    return terkirim
+
+
+def jalankan_pengingat_salat(db, klien, sekarang=None) -> int:
+    """Kirim "salat X N menit lagi" sekali per waktu salat wajib bagi pengguna yang menyalakannya. Dipanggil tiap menit."""
+    sekarang = sekarang or datetime.now(timezone.utc)
+    ms = int(sekarang.timestamp() * 1000)
+    terkirim = 0
+    for u in profil.pengguna_pengingat_salat(db):
+        try:
+            lok = profil.lokasi_utama(db, u['id']) or PB.LOK_BAWAAN
+            metode = salat.METODE.get(u['metode'], salat.METODE['persatuanIslam'])
+            b = langit_service.salat_sekarang(ms, lok, metode, u['ihtiyat'], u['imsak'])['berikut']
+            if not b or b['ms'] - ms > u['salat_menit'] * 60000 or not profil.catat_salat(db, u['id'], f"{b['kunci']}:{b['ms']}"):
+                continue
+            jam = (datetime(1970, 1, 1) + timedelta(milliseconds=b['ms'], hours=lok['tz'])).strftime('%H:%M')
+            sisa = max(1, round((b['ms'] - ms) / 60000))
+            klien.kirim_pesan(u['telegram_chat_id'], f"⏰ <b>{b['nama']}</b> pukul {jam} ({sisa} menit lagi)\nMatikan: /pengingatsalat mati")
+            terkirim += 1
+        except GalatTelegram as e:
+            log.warning('Pengingat salat gagal untuk %s: %s', u['telegram_chat_id'], e)
+            if e.diblokir:
+                profil.tandai_tidak_aktif(db, u['telegram_chat_id'])
+        except Exception:
+            log.exception('Pengingat salat gagal untuk pengguna %s', u['id'])
     return terkirim

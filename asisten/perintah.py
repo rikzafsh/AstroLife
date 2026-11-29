@@ -30,6 +30,7 @@ PERINTAH = [
     ('daftar', 'Daftar tanggal yang tersimpan'),
     ('peringatan', 'Ulang tahun dan peringatan terdekat'),
     ('pengingat', 'Pengingat harian: /pengingat on|mati|07:00'),
+    ('pengingatsalat', 'Pengingat sebelum salat: /pengingatsalat 15|mati'),
     ('lupakan', 'Hapus entri: /lupakan nomor'),
     ('lokasi', 'Lihat atau atur lokasi utama'),
     ('metode', 'Pilih metode jadwal salat'),
@@ -106,7 +107,7 @@ class Asisten:
             return self._tanya(user, PINTASAN[nama](arg))
         aksi = {'start': self._mulai, 'mulai': self._mulai, 'bantuan': self._bantuan, 'help': self._bantuan, 'tautkan': self._tautkan,
                 'ultah': self._ultah, 'wafat': self._wafat, 'daftar': self._daftar, 'peringatan': self._peringatan,
-                'pengingat': self._pengingat, 'lupakan': self._lupakan, 'lokasi': self._lokasi, 'metode': self._pilih_metode, 'kriteria': self._pilih_kriteria,
+                'pengingat': self._pengingat, 'pengingatsalat': self._pengingat_salat, 'lupakan': self._lupakan, 'lokasi': self._lokasi, 'metode': self._pilih_metode, 'kriteria': self._pilih_kriteria,
                 'pengaturan': self._pengaturan, 'hapusdata': self._minta_hapus}.get(nama)
         if aksi:
             return aksi(user, arg)
@@ -209,6 +210,17 @@ class Asisten:
             profil.simpan_preferensi(self.db, user['id'], pengingat=0)
             return self._kirim(user, 'Pengingat dimatikan.')
         self._kirim(user, f"Pengingat harian: <b>{'menyala' if pref['pengingat'] else 'mati'}</b> (pukul {pref['jam_pengingat']}).\nPakai: /pengingat on, /pengingat mati, atau /pengingat 07:00")
+
+    def _pengingat_salat(self, user, arg):
+        a = arg.strip().lower()
+        pref = profil.preferensi(self.db, user['id'])
+        if a.isdigit() and 1 <= int(a) <= 120:
+            profil.simpan_preferensi(self.db, user['id'], salat_menit=int(a))
+            return self._kirim(user, f'Anda akan diingatkan <b>{int(a)} menit</b> sebelum tiap salat wajib (Subuh, Zuhur, Asar, Magrib, Isya), sesuai lokasi dan metode Anda.')
+        if a in ('off', 'mati', 'tidak', '0'):
+            profil.simpan_preferensi(self.db, user['id'], salat_menit=0)
+            return self._kirim(user, 'Pengingat salat dimatikan.')
+        self._kirim(user, f"Pengingat salat: <b>{str(pref['salat_menit']) + ' menit sebelumnya' if pref['salat_menit'] else 'mati'}</b>.\nPakai: /pengingatsalat 15 (1-120 menit) atau /pengingatsalat mati")
 
     def _minta_hapus(self, user, arg):
         self._kirim(user, 'Semua data Anda (lokasi, preferensi, tautan web) akan dihapus permanen. Lanjutkan?',

@@ -70,7 +70,16 @@ CREATE TABLE pengingat_log (                         -- satu ringkasan per pengg
 );
 """
 
-MIGRASI = [SKEMA_V1, SKEMA_V2]                                 # versi basis data = jumlah migrasi yang sudah diterapkan
+SKEMA_V3 = """
+ALTER TABLE preferensi ADD COLUMN salat_menit INTEGER NOT NULL DEFAULT 0;     -- 0 = tanpa pengingat; selain itu: ingatkan N menit sebelum salat wajib
+CREATE TABLE salat_log (                             -- satu pengingat per waktu salat (kunci = nama waktu + epoch ms)
+    pengguna_id INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    kunci TEXT NOT NULL,
+    PRIMARY KEY (pengguna_id, kunci)
+);
+"""
+
+MIGRASI = [SKEMA_V1, SKEMA_V2, SKEMA_V3]                                 # versi basis data = jumlah migrasi yang sudah diterapkan
 
 
 def lokasi_berkas() -> Path:
