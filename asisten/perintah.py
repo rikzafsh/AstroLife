@@ -31,6 +31,8 @@ PERINTAH = [
     ('peringatan', 'Ulang tahun dan peringatan terdekat'),
     ('pengingat', 'Pengingat harian: /pengingat on|mati|07:00'),
     ('pengingatsalat', 'Pengingat sebelum salat: /pengingatsalat 15|mati'),
+    ('pengingatku', 'Daftar pengingat yang sudah dijadwalkan'),
+    ('batal', 'Batalkan pengingat: /batal nomor'),
     ('lupakan', 'Hapus entri: /lupakan nomor'),
     ('lokasi', 'Lihat atau atur lokasi utama'),
     ('metode', 'Pilih metode jadwal salat'),
@@ -107,7 +109,7 @@ class Asisten:
             return self._tanya(user, PINTASAN[nama](arg))
         aksi = {'start': self._mulai, 'mulai': self._mulai, 'bantuan': self._bantuan, 'help': self._bantuan, 'tautkan': self._tautkan,
                 'ultah': self._ultah, 'wafat': self._wafat, 'daftar': self._daftar, 'peringatan': self._peringatan,
-                'pengingat': self._pengingat, 'pengingatsalat': self._pengingat_salat, 'lupakan': self._lupakan, 'lokasi': self._lokasi, 'metode': self._pilih_metode, 'kriteria': self._pilih_kriteria,
+                'pengingat': self._pengingat, 'pengingatsalat': self._pengingat_salat, 'pengingatku': self._pengingatku, 'batal': self._batal, 'lupakan': self._lupakan, 'lokasi': self._lokasi, 'metode': self._pilih_metode, 'kriteria': self._pilih_kriteria,
                 'pengaturan': self._pengaturan, 'hapusdata': self._minta_hapus}.get(nama)
         if aksi:
             return aksi(user, arg)
@@ -221,6 +223,19 @@ class Asisten:
             profil.simpan_preferensi(self.db, user['id'], salat_menit=0)
             return self._kirim(user, 'Pengingat salat dimatikan.')
         self._kirim(user, f"Pengingat salat: <b>{str(pref['salat_menit']) + ' menit sebelumnya' if pref['salat_menit'] else 'mati'}</b>.\nPakai: /pengingatsalat 15 (1-120 menit) atau /pengingatsalat mati")
+
+    def _pengingatku(self, user, arg):
+        daftar = profil.daftar_pengingat(self.db, user['id'])
+        if not daftar:
+            return self._kirim(user, 'Belum ada pengingat terjadwal. Tambahkan lewat tombol <b>Ingatkan di Telegram</b> di situs AstroLife (tautkan dulu dengan /tautkan).')
+        lok = profil.lokasi_utama(self.db, user['id']) or PB.LOK_BAWAAN
+        baris = [f"<b>{r['id']}</b>. {html.escape(r['judul'])} - {(datetime.fromisoformat(r['waktu']) + timedelta(hours=lok['tz'])).strftime('%d/%m/%Y %H:%M')}" for r in daftar[:30]]
+        self._kirim(user, '<b>Pengingat terjadwal</b> (waktu lokal lokasi Anda)\n' + '\n'.join(baris) + '\n\nBatalkan: /batal nomor')
+
+    def _batal(self, user, arg):
+        if not arg.strip().isdigit():
+            return self._kirim(user, 'Tulis nomor pengingat, mis. /batal 3. Lihat nomor lewat /pengingatku.')
+        self._kirim(user, 'Pengingat dibatalkan.' if profil.batalkan_pengingat(self.db, user['id'], int(arg)) else 'Nomor itu tidak ada di daftar pengingat Anda.')
 
     def _minta_hapus(self, user, arg):
         self._kirim(user, 'Semua data Anda (lokasi, preferensi, tautan web) akan dihapus permanen. Lanjutkan?',

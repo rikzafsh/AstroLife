@@ -436,3 +436,90 @@ class TesRuteOrang(unittest.TestCase):
     def test_halaman_peringatan_memuat_bagian_akun(self):
         h = self.c.get('/peringatan/').get_data(as_text=True)
         self.assertIn('id="simpan-lahir"', h); self.assertIn('/asisten/api/orang', h)
+
+
+class TesPuasaKhas(unittest.TestCase):
+    def test_kapan_ayyamul_bidh(self):
+        from app.bot import jawab
+        r = jawab('kapan Ayyamul Bidh berikutnya', {}, {}, datetime(2026, 11, 29, 5, tzinfo=timezone.utc))
+        baris = r['cards'][0]['baris']
+        self.assertEqual([b[1].split()[0] for b in baris[:3]], ['13', '14', '15'])
+        self.assertIn('Desember 2026', baris[0][0]); self.assertIn('24 hari lagi', baris[0][2])
+        self.assertNotIn('Puasa sunah dan hari yang dilarang', r['reply'])
+
+    def test_pertanyaan_konsep_tetap_artikel(self):
+        from app.bot import jawab
+        r = jawab('apa itu ayyamul bidh', {}, {}, datetime(2026, 11, 29, 5, tzinfo=timezone.utc))
+        self.assertFalse(r.get('cards'))
+
+
+class TesPengingatKhusus(unittest.TestCase):
+    """Pengingat satu kali: profil, rute web, pengirim, dan perintah bot."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        os.environ['ASISTEN_DB'] = f'{self.tmp.name}/a.sqlite'; self.addCleanup(os.environ.pop, 'ASISTEN_DB', None)
+        self.db, self.k = D.buka(), KlienPalsu()
+        self.addCleanup(self.db.close)
+        self.t = datetime(2026, 11, 29, 6, 0, tzinfo=timezone.utc)
+        self.u = profil.pengguna_telegram(self.db, 5, 'Budi', self.t)
+        self.a = perintah.Asisten(self.db, self.k, sekarang=lambda: self.t)
+
+    def test_tambah_validasi_dan_duplikat(self):
+        a = profil.tambah_pengingat(self.db, self.u['id'], 'Gerhana', self.t + timedelta(days=2), 'catatan', self.t)
+        b = profil.tambah_pengingat(self.db, self.u['id'], 'Gerhana', self.t + timedelta(days=2), '', self.t)
+        self.assertEqual(a['id'], b['id'])                                                      # sama: tidak digandakan
+        for waktu, kata in ((self.t - timedelta(minutes=1), 'lewat'), (self.t + timedelta(days=1500), '3 tahun')):
+            with self.assertRaisesRegex(ValueError, kata):
+                profil.tambah_pengingat(self.db, self.u['id'], 'X', waktu, '', self.t)
+        with self.assertRaises(ValueError):
+            profil.tambah_pengingat(self.db, self.u['id'], '  ', self.t + timedelta(days=1), '', self.t)
+
+    def test_jatah(self):
+        for i in range(profil.MAKS_PENGINGAT):
+            profil.tambah_pengingat(self.db, self.u['id'], f'P{i}', self.t + timedelta(hours=i + 1), '', self.t)
+        with self.assertRaisesRegex(ValueError, 'penuh'):
+            profil.tambah_pengingat(self.db, self.u['id'], 'lebih', self.t + timedelta(days=9), '', self.t)
+
+    def test_pengirim(self):
+        from asisten.pengingat import jalankan_pengingat_khusus as J
+        profil.tambah_pengingat(self.db, self.u['id'], 'Gerhana <Bulan>', self.t + timedelta(hours=1), 'Sabtu 22:00', self.t)
+        self.assertEqual(J(self.db, self.k, self.t), 0)                                         # belum waktunya
+        self.assertEqual(J(self.db, self.k, self.t + timedelta(hours=1, minutes=1)), 1)
+        self.assertIn('Gerhana &lt;Bulan&gt;', self.k.teks()); self.assertIn('Sabtu 22:00', self.k.teks())
+        self.assertEqual(J(self.db, self.k, self.t + timedelta(hours=2)), 0)                    # hanya sekali
+
+    def test_terlewat_lama_dibuang(self):
+        from asisten.pengingat import jalankan_pengingat_khusus as J
+        profil.tambah_pengingat(self.db, self.u['id'], 'Basi', self.t + timedelta(hours=1), '', self.t)
+        self.assertEqual(J(self.db, self.k, self.t + timedelta(days=2)), 0)                     # bot mati lama: tidak dikirim basi
+        self.assertEqual(profil.daftar_pengingat(self.db, self.u['id']), [])                    # dan tidak menumpuk
+
+    def test_gagal_kirim_dicoba_lagi(self):
+        from asisten.pengingat import jalankan_pengingat_khusus as J
+        profil.tambah_pengingat(self.db, self.u['id'], 'Ulang', self.t + timedelta(hours=1), '', self.t)
+        n = self.t + timedelta(hours=1, minutes=1)
+        self.assertEqual(J(self.db, KlienPalsu(galat=GalatTelegram(500, 'x')), n), 0)
+        self.assertEqual(J(self.db, self.k, n), 1)
+
+    def test_perintah_bot(self):
+        self.a.tangani(pesan('/pengingatku')); self.assertIn('Belum ada', self.k.teks())
+        r = profil.tambah_pengingat(self.db, self.u['id'], 'Gerhana', self.t + timedelta(hours=5), '', self.t)
+        self.k.terkirim.clear(); self.a.tangani(pesan('/pengingatku')); self.assertIn('Gerhana', self.k.teks()); self.assertIn('29/11/2026 18:00', self.k.teks())   # 11:00 UTC = 18:00 WIB bawaan
+        self.k.terkirim.clear(); self.a.tangani(pesan(f"/batal {r['id']}")); self.assertIn('dibatalkan', self.k.teks())
+        self.k.terkirim.clear(); self.a.tangani(pesan(f"/batal {r['id']}")); self.assertIn('tidak ada', self.k.teks())
+
+    def test_rute_web(self):
+        c = create_app().test_client()
+        mulai = (datetime.now(timezone.utc) + timedelta(days=1)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        self.assertEqual(c.post('/asisten/api/pengingat', json={'judul': 'A', 'waktu_utc': mulai}).status_code, 401)
+        self.assertEqual(c.get('/asisten/api/pengingat').status_code, 401)
+        kode = profil.buat_kode_tautan(self.db, self.u['id'])
+        self.assertEqual(c.post('/asisten/api/tautkan', json={'kode': kode}).status_code, 200)
+        r = c.post('/asisten/api/pengingat', json={'judul': 'Gerhana', 'waktu_utc': mulai, 'catatan': 'x'})
+        self.assertEqual(r.status_code, 200); rid = r.get_json()['pengingat']['id']
+        self.assertEqual(c.post('/asisten/api/pengingat', json={'judul': 'Gerhana', 'waktu_utc': mulai}).get_json()['pengingat']['id'], rid)   # tak ganda
+        self.assertEqual(len(c.get('/asisten/api/pengingat').get_json()['pengingat']), 1)
+        for salah in ({'judul': 'A', 'waktu_utc': 'kemarin'}, {'judul': 'A', 'waktu_utc': '2020-01-01T00:00:00Z'}, {'judul': '', 'waktu_utc': mulai}):
+            self.assertEqual(c.post('/asisten/api/pengingat', json=salah).status_code, 400, salah)
+        self.assertEqual(c.delete(f'/asisten/api/pengingat/{rid}').status_code, 200)
+        self.assertEqual(c.delete(f'/asisten/api/pengingat/{rid}').status_code, 404)

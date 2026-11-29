@@ -20,6 +20,7 @@
 
     <script>window.ASTRO_DEFAULTS = {{ {'nama': default_location.name, 'lat': default_location.lat, 'lon': default_location.lon}|tojson }};</script>
     <script src="{{ url_for('static', filename='js/prefs.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/ingatkan.js') }}" defer></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

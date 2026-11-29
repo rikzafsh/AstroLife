@@ -396,6 +396,7 @@
         const actions = `<div class="actions">
               <a class="btn wx" href="${esc(wxHref(e, 'default'))}">☁ Analisis cuaca ${bestTxt ? `pada waktu terbaik (${esc(bestTxt)} ${esc(z)})` : `pada waktu event (${esc(e.wx.peak.slice(11))} ${esc(z)})`}</a>
               ${bestTxt && e.wx.best !== e.wx.peak ? `<a class="btn" href="${esc(wxHref(e, 'peak'))}">Cuaca pada waktu puncak (${esc(e.wx.peak.slice(11))} ${esc(z)})</a>` : ''}
+              <span class="tg-slot" data-id="${esc(e.id)}"></span>
             </div>`;
         return `<details class="ev" style="--tc:${tcol(r)};--sc:${sc}">
             <summary>
@@ -485,6 +486,15 @@
         $('spot').innerHTML = top.map(spotHTML).join('');
     }
 
+    // tombol "Ingatkan di Telegram" dipasang saat rincian event dibuka (hemat DOM)
+    document.addEventListener('toggle', (ev) => {
+        const d = ev.target; if (!(d instanceof HTMLDetailsElement) || !d.open || !window.AstroIngatkan) return;
+        const slot = d.querySelector('.tg-slot'); if (!slot || slot.dataset.siap) return;
+        const e = data && data.events.find((x) => x.id === slot.dataset.id); if (!e) return;
+        slot.dataset.siap = '1';
+        slot.append(AstroIngatkan.tombol({judul: e.title, catatan: `${e.time_local.slice(0, 16).replace('T', ' ')} ${tzl()}`, kelas: 'btn',
+            pilihan: AstroIngatkan.pilihanWaktu(Date.parse(e.time_utc + 'Z')), tz: data.lokasi.tz}));
+    }, true);
     function renderAll() { renderSide(); renderStats(); renderSpot(); renderList(); }
 
     // ---------- pemuatan data ----------

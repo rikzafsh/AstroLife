@@ -135,6 +135,7 @@
 
     // ---- lokasi lahir: bawaan dari pengaturan, bisa diganti dengan mencari kota ----
     let lok = null;
+    const tzLok = () => (data && data.lokasi && Number.isFinite(+data.lokasi.tz) ? +data.lokasi.tz : 7);
     const adaTz = (l) => l.tz !== null && l.tz !== undefined && l.tz !== '' && Number.isFinite(+l.tz);     // pengaturan boleh membiarkan zona waktu otomatis
     function setLokasi(l) {
         lok = l;
@@ -208,6 +209,12 @@
         if (b.berlaku) isi.append(el('div', 'text-xs text-slate-400', `tithi berlaku ${b.berlaku}`));
         if (b.malam) isi.append(el('div', 'text-xs text-slate-400', `dimulai magrib ${b.malam}`));
         if (b.catatan) isi.append(el('div', 'text-xs', b.catatan));
+        if (window.AstroIngatkan) {
+            const nama = ($('nama-lahir') && $('nama-lahir').value.trim()) || 'Ulang tahun';
+            const slot = el('div', 'pt-1'); isi.append(slot);
+            slot.append(AstroIngatkan.tombol({judul: `${nama}: ulang tahun ke-${b.ke}${tag ? ` (${tag})` : kunci ? ` (${NAMA_PENDEK[kunci]})` : ''}`, catatan: `${b.hari} ${b.pasaran}, ${b.tanggal}`,
+                pilihan: AstroIngatkan.pilihanTanggal(b.iso, tzLok()), tz: tzLok(), kelas: 'ui-btn ui-btn-sm'}));
+        }
         r.append(n, isi);
         return r;
     }
@@ -276,6 +283,10 @@
                 li.append(el('div', 'font-semibold text-ink', `${i === 0 ? '🥀 ' : ''}${b.label} - ${b.weton}`),
                           el('div', 'text-sm text-slate-300', `Masehi : ${b.masehi}`), el('div', 'text-sm text-slate-300', `Jawa : ${b.jawa}`));
                 if (b.catatan) li.append(el('div', 'text-xs text-slate-400', b.catatan));
+                if (window.AstroIngatkan) {
+                    const nama = ($('nama-wafat') && $('nama-wafat').value.trim()) || 'Peringatan wafat', tz = (P.get().lokasi && Number.isFinite(+P.get().lokasi.tz)) ? +P.get().lokasi.tz : 7;
+                    li.append(AstroIngatkan.tombol({judul: `${nama}: ${b.label.toLowerCase()}`, catatan: `${b.weton}, ${b.masehi} / ${b.jawa}`, pilihan: AstroIngatkan.pilihanTanggal(b.iso, tz), tz, kelas: 'ui-btn ui-btn-sm'}));
+                }
                 return li;
             }));
             $('hasil-wafat').hidden = false; refresh();

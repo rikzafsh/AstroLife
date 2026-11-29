@@ -8,7 +8,7 @@ import time
 from config import Config  # noqa: F401  (memuat .env)
 
 from asisten import db as basisdata, profil
-from asisten.pengingat import jalankan_pengingat, jalankan_pengingat_salat
+from asisten.pengingat import jalankan_pengingat, jalankan_pengingat_khusus, jalankan_pengingat_salat
 from asisten.perintah import PERINTAH, Asisten
 from asisten.telegram import GalatTelegram, KlienTelegram
 
@@ -49,6 +49,7 @@ def jalankan() -> None:
                 terakhir_ingat = time.monotonic()
                 jalankan_pengingat(db, klien)
                 jalankan_pengingat_salat(db, klien)
+                jalankan_pengingat_khusus(db, klien)
         except GalatTelegram as e:                          # jaringan putus / pembatasan: tunggu lalu coba lagi, jeda makin panjang
             log.warning('%s; mencoba lagi dalam %d detik', e, jeda)
             time.sleep(jeda)

@@ -64,3 +64,24 @@ def jalankan_pengingat_salat(db, klien, sekarang=None) -> int:
         except Exception:
             log.exception('Pengingat salat gagal untuk pengguna %s', u['id'])
     return terkirim
+
+
+def jalankan_pengingat_khusus(db, klien, sekarang=None) -> int:
+    """Kirim pengingat satu kali yang sudah jatuh tempo (dari tombol di web atau bot). Yang terlewat > 12 jam dibuang tanpa dikirim."""
+    import html
+    sekarang = sekarang or datetime.now(timezone.utc)
+    terkirim = 0
+    for r in profil.pengingat_jatuh_tempo(db, sekarang):
+        try:
+            waktu = datetime.fromisoformat(r['waktu']).replace(tzinfo=timezone.utc)
+            if sekarang - waktu <= profil.TOLERANSI_TERLAMBAT:
+                klien.kirim_pesan(r['telegram_chat_id'], f"🔔 <b>{html.escape(r['judul'])}</b>" + (f"\n{html.escape(r['catatan'])}" if r['catatan'] else ''))
+                terkirim += 1
+            profil.tandai_pengingat(db, r['id'])
+        except GalatTelegram as e:
+            log.warning('Pengingat gagal untuk %s: %s', r['telegram_chat_id'], e)
+            if e.diblokir:
+                profil.tandai_tidak_aktif(db, r['telegram_chat_id'])
+        except Exception:
+            log.exception('Pengingat %s gagal', r['id'])
+    return terkirim

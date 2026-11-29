@@ -79,7 +79,20 @@ CREATE TABLE salat_log (                             -- satu pengingat per waktu
 );
 """
 
-MIGRASI = [SKEMA_V1, SKEMA_V2, SKEMA_V3]                                 # versi basis data = jumlah migrasi yang sudah diterapkan
+SKEMA_V4 = """
+CREATE TABLE pengingat_khusus (                      -- pengingat satu kali (dari tombol "Ingatkan di Telegram" di web atau bot)
+    id INTEGER PRIMARY KEY,
+    pengguna_id INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    judul TEXT NOT NULL,
+    catatan TEXT NOT NULL DEFAULT '',
+    waktu TEXT NOT NULL,                             -- saat dikirim, ISO UTC (YYYY-MM-DDTHH:MM:SS)
+    terkirim INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (pengguna_id, judul, waktu)
+);
+CREATE INDEX pengingat_khusus_waktu ON pengingat_khusus (terkirim, waktu);
+"""
+
+MIGRASI = [SKEMA_V1, SKEMA_V2, SKEMA_V3, SKEMA_V4]                                 # versi basis data = jumlah migrasi yang sudah diterapkan
 
 
 def lokasi_berkas() -> Path:

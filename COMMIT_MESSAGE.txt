@@ -1,7 +1,9 @@
-Sinkronkan daftar lahir/wafat antara web dan bot
+Tombol "Ingatkan di Telegram" untuk event astronomi dan peringatan
 
-- API /asisten/api/orang (GET, POST, DELETE) dengan sesi tautan Telegram.
-- Halaman Peringatan: pilih dari daftar akun, simpan ke akun, dan hapus (tampil hanya bila tertaut).
+- Migrasi V4: tabel pengingat_khusus; API /asisten/api/pengingat (GET, POST, DELETE).
+- Pengirim pengingat satu kali di loop bot; perintah /pengingatku dan /batal.
+- static/js/ingatkan.js: tombol dengan menu waktu; dipasang di Katalog Event dan Peringatan
+  (ulang tahun dan kematian). Belum tertaut: tombol mengarahkan ke halaman tautan Telegram.
 - Tes dan knowledge.md diperbarui.
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>

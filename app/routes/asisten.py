@@ -2,6 +2,7 @@
 
 Sesi web = cookie HttpOnly berisi token acak (hanya hash-nya disimpan di basis data)."""
 import time
+from datetime import datetime, timezone
 from collections import defaultdict, deque
 
 from flask import Blueprint, current_app, g, jsonify, render_template, request
@@ -155,4 +156,44 @@ def hapus_orang(oid):
         return jsonify({'status': 'error', 'message': 'Belum terhubung ke akun.'}), 401
     if not profil.hapus_orang(db(), p['id'], oid):
         return jsonify({'status': 'error', 'message': 'Entri tidak ditemukan.'}), 404
+    return jsonify({'status': 'success'})
+
+
+# ── pengingat satu kali dari tombol "Ingatkan di Telegram" ──────────
+def _json_pengingat(r: dict) -> dict:
+    return {'id': r['id'], 'judul': r['judul'], 'catatan': r['catatan'], 'waktu_utc': r['waktu'] + 'Z'}
+
+
+@asisten_bp.route('/api/pengingat', methods=['GET'])
+def daftar_pengingat():
+    p = _pengguna()
+    if not p:
+        return jsonify({'status': 'error', 'message': 'Belum terhubung ke akun.'}), 401
+    return jsonify({'status': 'success', 'pengingat': [_json_pengingat(r) for r in profil.daftar_pengingat(db(), p['id'])]})
+
+
+@asisten_bp.route('/api/pengingat', methods=['POST'])
+def tambah_pengingat():
+    """JSON: judul, waktu_utc (ISO, mis. 2026-12-24T23:00:00Z), catatan (opsional)."""
+    p = _pengguna()
+    if not p:
+        return jsonify({'status': 'error', 'message': 'Belum terhubung ke akun. Kirim /tautkan ke bot Telegram, lalu masukkan kodenya di halaman AstroBot di Telegram.'}), 401
+    d = request.get_json(silent=True) or {}
+    try:
+        waktu = datetime.fromisoformat(str(d.get('waktu_utc', '')).replace('Z', '+00:00'))
+        if waktu.tzinfo is None:
+            waktu = waktu.replace(tzinfo=timezone.utc)
+        r = profil.tambah_pengingat(db(), p['id'], str(d.get('judul') or ''), waktu, str(d.get('catatan') or ''))
+    except (TypeError, ValueError) as e:
+        return jsonify({'status': 'error', 'message': str(e) if 'waktu' in str(e).lower() or 'pengingat' in str(e).lower() or 'judul' in str(e).lower() else 'Waktu pengingat tidak valid.'}), 400
+    return jsonify({'status': 'success', 'pengingat': _json_pengingat(r)})
+
+
+@asisten_bp.route('/api/pengingat/<int:rid>', methods=['DELETE'])
+def batal_pengingat(rid):
+    p = _pengguna()
+    if not p:
+        return jsonify({'status': 'error', 'message': 'Belum terhubung ke akun.'}), 401
+    if not profil.batalkan_pengingat(db(), p['id'], rid):
+        return jsonify({'status': 'error', 'message': 'Pengingat tidak ditemukan.'}), 404
     return jsonify({'status': 'success'})

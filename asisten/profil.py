@@ -147,6 +147,53 @@ def catat_salat(db, pid: int, kunci: str) -> bool:
     return baru
 
 
+# ── pengingat satu kali ─────────────────────────────────────────────
+MAKS_PENGINGAT = 100
+JANGKAUAN_PENGINGAT = timedelta(days=366 * 3)
+TOLERANSI_TERLAMBAT = timedelta(hours=12)       # pengingat yang terlewat lebih lama dari ini (bot mati) dibuang, bukan dikirim basi
+
+
+def tambah_pengingat(db, pid: int, judul: str, waktu: datetime, catatan: str = '', sekarang=None) -> dict:
+    """Jadwalkan satu pesan. ValueError bila waktu sudah lewat/terlalu jauh atau jatah penuh. Judul/waktu yang sama tidak digandakan."""
+    t = _utc(sekarang)
+    waktu = waktu.astimezone(timezone.utc).replace(microsecond=0)
+    judul = ' '.join(judul.split())[:120]
+    if not judul:
+        raise ValueError('Judul pengingat kosong.')
+    if waktu <= t:
+        raise ValueError('Waktu pengingat itu sudah lewat.')
+    if waktu > t + JANGKAUAN_PENGINGAT:
+        raise ValueError('Pengingat maksimum 3 tahun ke depan.')
+    with db:
+        ada = db.execute('SELECT id FROM pengingat_khusus WHERE pengguna_id = ? AND judul = ? AND waktu = ?', (pid, judul, _iso(waktu)[:19])).fetchone()
+        if not ada and db.execute('SELECT COUNT(*) FROM pengingat_khusus WHERE pengguna_id = ? AND terkirim = 0', (pid,)).fetchone()[0] >= MAKS_PENGINGAT:
+            raise ValueError(f'Jatah pengingat penuh ({MAKS_PENGINGAT}). Batalkan sebagian dengan /batal.')
+        db.execute('INSERT OR IGNORE INTO pengingat_khusus (pengguna_id, judul, catatan, waktu) VALUES (?, ?, ?, ?)', (pid, judul, catatan[:300], _iso(waktu)[:19]))
+        r = db.execute('SELECT * FROM pengingat_khusus WHERE pengguna_id = ? AND judul = ? AND waktu = ?', (pid, judul, _iso(waktu)[:19])).fetchone()
+    return dict(r)
+
+
+def daftar_pengingat(db, pid: int) -> list:
+    return [dict(r) for r in db.execute('SELECT * FROM pengingat_khusus WHERE pengguna_id = ? AND terkirim = 0 ORDER BY waktu', (pid,))]
+
+
+def batalkan_pengingat(db, pid: int, rid: int) -> bool:
+    with db:
+        return db.execute('DELETE FROM pengingat_khusus WHERE id = ? AND pengguna_id = ? AND terkirim = 0', (rid, pid)).rowcount > 0
+
+
+def pengingat_jatuh_tempo(db, sekarang=None) -> list:
+    t = _utc(sekarang)
+    return [dict(r) for r in db.execute('SELECT k.*, p.telegram_chat_id FROM pengingat_khusus k JOIN pengguna p ON p.id = k.pengguna_id '
+                                        'WHERE k.terkirim = 0 AND k.waktu <= ? AND p.aktif = 1 AND p.telegram_chat_id IS NOT NULL ORDER BY k.waktu', (_iso(t)[:19],))]
+
+
+def tandai_pengingat(db, rid: int) -> None:
+    with db:
+        db.execute('UPDATE pengingat_khusus SET terkirim = 1 WHERE id = ?', (rid,))
+        db.execute("DELETE FROM pengingat_khusus WHERE terkirim = 1 AND waktu < datetime('now', '-30 days')")
+
+
 # ── tautan web ──────────────────────────────────────────────────────
 def buat_kode_tautan(db, pid: int, sekarang=None) -> str:
     """Kode 6 digit sekali pakai (berlaku 10 menit); kode lama pengguna yang sama dibatalkan."""

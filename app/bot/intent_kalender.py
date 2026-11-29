@@ -24,7 +24,36 @@ from .dasar import (
 )
 
 
+# kata kunci -> nama jenis puasa pada islamic_service.fasting_schedule (pertanyaan "kapan ... berikutnya")
+PUASA_KHAS = [(r'\bayyamul\s*bi?d\w*\b', 'Ayyamul Bidh'), (r'\btasua\b', 'Tasua'), (r'\basyura\b', 'Asyura'), (r'\barafah\b', 'Arafah'),
+              (r'\b(puasa\s+)?(enam hari\s+)?syawal\b', 'Syawal (6 hari)'), (r'\bnisfu\s*syakban\b', 'Nisfu Syakban')]
+
+
+def _puasa_khas_berikut(t, ctx, hari_ini):
+    """"Kapan Ayyamul Bidh berikutnya?" -> tanggal-tanggal terdekat jenis puasa itu (maksimum 400 hari ke depan)."""
+    if not re.search(r'\b(kapan|berikut\w*|selanjutnya|tanggal|jatuh|hari apa|mulai)\b', t):
+        return None
+    jenis = [n for pola, n in PUASA_KHAS if re.search(pola, t)]
+    if not jenis:
+        return None
+    nama = ' dan '.join(jenis)
+    try:
+        rows = [r for r in isl.fasting_schedule(hari_ini, 400, ctx['krit']) if any(j in r['jenis'] for j in jenis)]
+    except Exception as e:
+        return balas(f'Maaf, jadwal puasa tidak dapat dihitung: {e}', 'puasa', status='error')
+    if not rows:
+        return balas(f'Saya tidak menemukan **{nama}** dalam 400 hari ke depan menurut kriteria {KRIT_NAMA[ctx["krit"]]}.', 'puasa')
+    baris = [[f"{r['hari']}, {int(r['tanggal'][8:])} {BULAN_ID_NAMA[int(r['tanggal'][5:7])]} {r['tanggal'][:4]}", r['hijriah'], f"{(date.fromisoformat(r['tanggal']) - hari_ini).days} hari lagi"]
+             for r in rows[:6 if len(jenis) == 1 else 8]]
+    return balas(f"**{nama}** berikutnya (kalender Hijriah **{KRIT_NAMA[ctx['krit']]}**):", 'puasa', {'intent': 'puasa'},
+                 [{'tipe': 'tabel', 'judul': nama, 'kolom': ['Tanggal', 'Hijriah', 'Berapa lama'], 'baris': baris}],
+                 [{'teks': 'Jadwal puasa', 'url': '/islamic/'}], ['islamic_service.fasting_schedule'], ['Puasa sunah minggu ini', 'Apa itu Ayyamul Bidh?'])
+
+
 def intent_puasa(t, ctx, hari_ini):
+    khas = _puasa_khas_berikut(t, ctx, hari_ini)
+    if khas:
+        return khas
     if not re.search(r'\b(puasa|ayyamulbid|tasua|asyura|arafah|hari penting|tanggal penting)\b', t):
         return None
     hari = 45 if re.search(r'\b(45|bulan|sebulan)\b', t) else 14 if re.search(r'\b(minggu|pekan|seminggu)\b', t) else 30
