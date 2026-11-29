@@ -1,0 +1,14 @@
+[Unit]
+Description=AstroLife (bot Telegram, long polling)
+After=network-online.target
+
+[Service]
+User=astrolife
+WorkingDirectory=/opt/astrolife
+EnvironmentFile=/opt/astrolife/.env
+ExecStart=/opt/astrolife/venv/bin/python -m asisten.bot_telegram
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

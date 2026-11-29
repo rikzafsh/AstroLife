@@ -1,4 +1,5 @@
 """Pabrik aplikasi Flask AstroLife: mendaftarkan blueprint tiap modul dan variabel templat bersama."""
+import os
 from flask import Flask
 
 from config import Config
@@ -17,6 +18,15 @@ def create_app(config_class=Config):
     """Factory function to initialize and configure the Flask app."""
     app = Flask(__name__)
     app.config.from_object(config_class)
+
+    # Di belakang reverse proxy (Caddy/Nginx): percayai X-Forwarded-* agar alamat IP klien (pembatas percobaan tautan),
+    # skema https (cookie sesi bertanda Secure), dan host benar. Nyalakan hanya bila memang di belakang proxy tepercaya.
+    if os.getenv('TRUST_PROXY') == '1':
+        from werkzeug.middleware.proxy_fix import ProxyFix
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+    if os.getenv('FLASK_ENV') == 'production' or os.getenv('ASTROLIFE_PRODUCTION') == '1':
+        if app.config.get('SECRET_KEY', '').startswith('astrolife-dev-secret') or app.config.get('SECRET_KEY') == 'astrolife-dev-secret-key-default':
+            raise RuntimeError('SECRET_KEY bawaan tidak boleh dipakai di produksi. Isi SECRET_KEY di .env dengan nilai acak (python -c "import secrets; print(secrets.token_hex(32))").')
 
     # Pastikan direktori data runtime ada
     for key in ('DATA_DIR', 'CATALOG_DIR', 'KNOWLEDGE_BASE_DIR'):

@@ -1,0 +1,5 @@
+# Ganti astrolife.contoh.id dengan domain Anda (DNS A/AAAA harus mengarah ke server). Caddy mengurus sertifikat HTTPS otomatis.
+astrolife.contoh.id {
+    encode gzip
+    reverse_proxy 127.0.0.1:8000
+}

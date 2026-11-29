@@ -1,0 +1,13 @@
+[Unit]
+Description=AstroLife (web, gunicorn)
+After=network.target
+
+[Service]
+User=astrolife
+WorkingDirectory=/opt/astrolife
+EnvironmentFile=/opt/astrolife/.env
+ExecStart=/opt/astrolife/venv/bin/gunicorn --workers 2 --bind 127.0.0.1:8000 --timeout 120 run:app
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

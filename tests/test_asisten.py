@@ -552,3 +552,18 @@ class TesRuteNotifikasi(unittest.TestCase):
     def test_halaman_memuat_manajer(self):
         h = self.c.get('/asisten/').get_data(as_text=True)
         self.assertIn('id="notif"', h); self.assertIn('Pengingat terjadwal', h)
+
+
+from config import Config
+
+
+class TesProduksi(unittest.TestCase):
+    def test_proxy_fix_dan_secret_key(self):
+        import importlib
+        os.environ['TRUST_PROXY'] = '1'; self.addCleanup(os.environ.pop, 'TRUST_PROXY', None)
+        c = create_app().test_client()
+        r = c.get('/', headers={'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '203.0.113.9'}, base_url='http://127.0.0.1')
+        self.assertEqual(r.status_code, 200)
+        os.environ['ASTROLIFE_PRODUCTION'] = '1'; self.addCleanup(os.environ.pop, 'ASTROLIFE_PRODUCTION', None)
+        with self.assertRaisesRegex(RuntimeError, 'SECRET_KEY'):
+            create_app(type('Dev', (Config,), {'SECRET_KEY': 'astrolife-dev-secret-key-default'}))
