@@ -2,16 +2,19 @@
 
 Satu objek `Asisten` menangani satu pembaruan Telegram. Klien disuntikkan sehingga tes memakai klien tiruan."""
 import logging
+import html
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from app.bot import jawab
 from app.bot.kota import cari_lokasi
 from app.persis import salat
 from app.services import falak_service as F
+from app.services import peringatan_service as PS
+from app.services.falak_service import InputError
 from app.services.timezones import tz_from_lon
 
-from asisten import profil, render
+from asisten import peringatan_bot as PB, profil, render
 from asisten.telegram import GalatTelegram
 
 log = logging.getLogger('asisten')
@@ -22,6 +25,12 @@ PERINTAH = [
     ('kalender', 'Tanggal dalam berbagai kalender (opsional: tanggal)'),
     ('puasa', 'Puasa sunah dan hari penting'),
     ('langit', 'Fenomena astronomi mendatang'),
+    ('ultah', 'Simpan tanggal lahir: /ultah Nama 5 Februari 1999 18:30'),
+    ('wafat', 'Simpan tanggal wafat: /wafat Nama 1 Januari 2001'),
+    ('daftar', 'Daftar tanggal yang tersimpan'),
+    ('peringatan', 'Ulang tahun dan peringatan terdekat'),
+    ('pengingat', 'Pengingat harian: /pengingat on|mati|07:00'),
+    ('lupakan', 'Hapus entri: /lupakan nomor'),
     ('lokasi', 'Lihat atau atur lokasi utama'),
     ('metode', 'Pilih metode jadwal salat'),
     ('kriteria', 'Pilih kriteria kalender Hijriah'),
@@ -96,7 +105,8 @@ class Asisten:
         if nama in PINTASAN:
             return self._tanya(user, PINTASAN[nama](arg))
         aksi = {'start': self._mulai, 'mulai': self._mulai, 'bantuan': self._bantuan, 'help': self._bantuan, 'tautkan': self._tautkan,
-                'lokasi': self._lokasi, 'metode': self._pilih_metode, 'kriteria': self._pilih_kriteria,
+                'ultah': self._ultah, 'wafat': self._wafat, 'daftar': self._daftar, 'peringatan': self._peringatan,
+                'pengingat': self._pengingat, 'lupakan': self._lupakan, 'lokasi': self._lokasi, 'metode': self._pilih_metode, 'kriteria': self._pilih_kriteria,
                 'pengaturan': self._pengaturan, 'hapusdata': self._minta_hapus}.get(nama)
         if aksi:
             return aksi(user, arg)
@@ -149,7 +159,56 @@ class Asisten:
         lok, pref = profil.lokasi_utama(self.db, user['id']), profil.preferensi(self.db, user['id'])
         self._kirim(user, (f"<b>Pengaturan</b>\nLokasi: {lok['nama'] if lok else 'belum diatur (Yogyakarta)'}\n"
                            f"Metode salat: {salat.METODE.get(pref['metode'], salat.METODE['persatuanIslam']).name} (ihtiyat {pref['ihtiyat']} mnt, imsak {pref['imsak']} mnt)\n"
-                           f"Kriteria Hijriah: {F.nama_kriteria(pref['kriteria'])}\n\nUbah: /lokasi, /metode, /kriteria"))
+                           f"Kriteria Hijriah: {F.nama_kriteria(pref['kriteria'])}\n"
+                           f"Pengingat harian: {'menyala, pukul ' + pref['jam_pengingat'] if pref['pengingat'] else 'mati'}\n\nUbah: /lokasi, /metode, /kriteria, /pengingat"))
+
+    # ── peringatan ──────────────────────────────────────────────────
+    def _simpan_orang(self, user, arg, jenis):
+        try:
+            nama, tgl, jam = PB.baca_entri(arg, jenis == 'lahir')
+            if jenis == 'lahir':
+                PS.data_lahir(tgl, jam, PB.LOK_BAWAAN, 'aritmetis')            # uji hisab: tanggal di luar jangkauan ditolak sekarang
+            else:
+                PS.kematian(tgl)
+            o = profil.simpan_orang(self.db, user['id'], nama, jenis, tgl.isoformat(), jam)
+        except (InputError, ValueError) as e:
+            return self._kirim(user, f'{html.escape(str(e))}\n\nContoh: <b>/{"ultah Ibu 5 Februari 1999 18:30" if jenis == "lahir" else "wafat Kakek 1 Januari 2001"}</b>')
+        self._kirim(user, f"Tersimpan: <b>{html.escape(o['nama'])}</b> ({jenis}), nomor {o['id']}. Lihat /peringatan atau nyalakan /pengingat on."
+                          + (' Jam lahir tidak ditulis; dianggap tengah hari (hari Hijriah/Jawa bisa meleset bila lahir sekitar magrib).' if jenis == 'lahir' and not jam else ''))
+
+    def _ultah(self, user, arg): self._simpan_orang(user, arg, 'lahir')
+    def _wafat(self, user, arg): self._simpan_orang(user, arg, 'wafat')
+
+    def _daftar(self, user, arg):
+        self._kirim(user, PB.teks_daftar(profil.daftar_orang(self.db, user['id'])))
+
+    def _lupakan(self, user, arg):
+        if not arg.strip().isdigit():
+            return self._kirim(user, 'Tulis nomor entri, mis. /lupakan 3. Lihat nomor lewat /daftar.')
+        self._kirim(user, 'Entri dihapus.' if profil.hapus_orang(self.db, user['id'], int(arg)) else 'Nomor itu tidak ada di daftar Anda.')
+
+    def _peringatan(self, user, arg):
+        orang = profil.daftar_orang(self.db, user['id'])
+        if not orang:
+            return self._kirim(user, PB.teks_daftar(orang))
+        lok = profil.lokasi_utama(self.db, user['id']) or PB.LOK_BAWAAN
+        hari_ini = (self.sekarang().astimezone(timezone.utc) + timedelta(hours=lok['tz'])).date()
+        self._kirim(user, PB.teks_kejadian(PB.kejadian(orang, hari_ini, lok, profil.preferensi(self.db, user['id'])['kriteria'], batas_hari=120), 'Terdekat (120 hari ke depan)'))
+
+    def _pengingat(self, user, arg):
+        a = arg.strip().lower()
+        pref = profil.preferensi(self.db, user['id'])
+        if re.fullmatch(r'([01]?\d|2[0-3])[:.][0-5]\d', a):
+            h, m = re.split(r'[:.]', a)
+            profil.simpan_preferensi(self.db, user['id'], pengingat=1, jam_pengingat=f'{int(h):02d}:{m}')
+            return self._kirim(user, f'Pengingat menyala, dikirim sekitar pukul <b>{int(h):02d}:{m}</b> waktu lokasi Anda.')
+        if a in ('on', 'nyala', 'hidup', 'ya'):
+            profil.simpan_preferensi(self.db, user['id'], pengingat=1)
+            return self._kirim(user, f"Pengingat menyala (pukul {pref['jam_pengingat']}). Anda diberi tahu pada hari H, 1, 3, dan 7 hari sebelumnya. Ubah jam: /pengingat 07:00")
+        if a in ('off', 'mati', 'tidak'):
+            profil.simpan_preferensi(self.db, user['id'], pengingat=0)
+            return self._kirim(user, 'Pengingat dimatikan.')
+        self._kirim(user, f"Pengingat harian: <b>{'menyala' if pref['pengingat'] else 'mati'}</b> (pukul {pref['jam_pengingat']}).\nPakai: /pengingat on, /pengingat mati, atau /pengingat 07:00")
 
     def _minta_hapus(self, user, arg):
         self._kirim(user, 'Semua data Anda (lokasi, preferensi, tautan web) akan dihapus permanen. Lanjutkan?',

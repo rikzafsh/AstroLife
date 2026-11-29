@@ -281,3 +281,97 @@ class TesRuteAsisten(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TesPeringatanBot(unittest.TestCase):
+    """Entri lahir/wafat, daftar, peringatan terdekat, dan pengingat harian."""
+    def setUp(self):
+        self.db, self.k = D.buka(':memory:'), KlienPalsu()
+        self.addCleanup(self.db.close)
+        self.t = datetime(2026, 11, 29, 0, 0, tzinfo=timezone.utc)            # 07:00 WIB
+        self.a = perintah.Asisten(self.db, self.k, sekarang=lambda: self.t)
+        self.u = profil.pengguna_telegram(self.db, 5, 'Budi')
+
+    def kirim(self, teks):
+        self.k.terkirim.clear(); self.a.tangani(pesan(teks)); return self.k.teks()
+
+    def test_baca_entri(self):
+        from asisten import peringatan_bot as PB
+        from datetime import date
+        self.assertEqual(PB.baca_entri('Ibu Sari 5 Februari 1999 18:30', True), ('Ibu Sari', date(1999, 2, 5), '18:30'))
+        self.assertEqual(PB.baca_entri('Ayah 1999-02-05 06.05', True), ('Ayah', date(1999, 2, 5), '06:05'))
+        self.assertEqual(PB.baca_entri('5-2-1999 Adik', True), ('Adik', date(1999, 2, 5), None))
+        self.assertEqual(PB.baca_entri('Kakek 1/1/2001', False), ('Kakek', date(2001, 1, 1), None))
+        for salah in ('Ibu', '5 Februari 1999', 'Ibu 31 Februari 1999', 'Ibu 5 Foo 1999'):
+            with self.assertRaises(Exception, msg=salah):
+                PB.baca_entri(salah, True)
+
+    def test_simpan_daftar_hapus(self):
+        self.assertIn('Tersimpan', self.kirim('/ultah Ibu 5 Februari 1999 18:30'))
+        self.assertIn('Tersimpan', self.kirim('/wafat Kakek 1 Januari 2001'))
+        self.assertIn('Tersimpan', self.kirim('/ultah Ibu 6 Februari 1999 10:00'))              # nama sama: diperbarui, bukan dobel
+        d = self.kirim('/daftar')
+        self.assertIn('Ibu', d); self.assertIn('Kakek', d); self.assertEqual(d.count('Ibu'), 1); self.assertIn('6 Februari 1999 pukul 10:00', d)
+        self.assertIn('tidak terbaca', self.kirim('/ultah Ibu besok'))
+        self.assertIn('Nama belum', self.kirim('/wafat 1 Januari 2001'))
+        oid = profil.daftar_orang(self.db, self.u['id'])[0]['id']
+        self.assertIn('dihapus', self.kirim(f'/lupakan {oid}'))
+        self.assertIn('tidak ada', self.kirim(f'/lupakan {oid}'))
+        self.assertEqual(len(profil.daftar_orang(self.db, self.u['id'])), 1)
+
+    def test_tidak_bisa_hapus_milik_orang_lain(self):
+        o = profil.simpan_orang(self.db, profil.pengguna_telegram(self.db, 9)['id'], 'X', 'wafat', '2001-01-01')
+        self.assertIn('tidak ada', self.kirim(f"/lupakan {o['id']}"))
+        self.assertEqual(len(profil.daftar_orang(self.db, profil.pengguna_telegram(self.db, 9)['id'])), 1)
+
+    def test_peringatan_terdekat(self):
+        self.kirim('/ultah Ibu 5 Februari 1999 18:30')
+        h = self.kirim('/peringatan')
+        self.assertIn('Ibu', h); self.assertIn('hari lagi', h)
+        self.assertIn('Belum ada', perintah.PB.teks_daftar([]))
+
+    def test_wafat_muncul_pada_hari_peringatan(self):
+        from asisten import peringatan_bot as PB
+        from datetime import date
+        k = PB.kejadian([{'tgl': '2001-01-01', 'jam': None, 'jenis': 'wafat', 'nama': 'Kakek'}], date(2003, 9, 27), PB.LOK_BAWAAN, batas_hari=0)
+        self.assertEqual([x['ket'] for x in k], ['peringatan 1000 hari (Sabtu Legi)'])
+
+    def test_pengingat_pengaturan(self):
+        self.assertIn('mati', self.kirim('/pengingat'))
+        self.assertIn('07:30', self.kirim('/pengingat 7.30'))
+        p = profil.preferensi(self.db, self.u['id']); self.assertEqual((p['pengingat'], p['jam_pengingat']), (1, '07:30'))
+        self.assertIn('dimatikan', self.kirim('/pengingat mati'))
+        self.assertEqual(profil.preferensi(self.db, self.u['id'])['pengingat'], 0)
+
+    def test_pengingat_harian(self):
+        from asisten.pengingat import jalankan_pengingat
+        profil.simpan_orang(self.db, self.u['id'], 'Nenek', 'wafat', '2026-10-28')               # hari ke-40 = 6 Des 2026 = 7 hari lagi
+        profil.simpan_orang(self.db, self.u['id'], 'Sepupu', 'lahir', '2000-12-01', '08:00')    # ulang tahun Masehi 1 Des = 2 hari lagi: bukan titik ingat
+        profil.simpan_preferensi(self.db, self.u['id'], pengingat=1, jam_pengingat='06:00')
+        self.assertEqual(jalankan_pengingat(self.db, self.k, self.t), 1)
+        isi = self.k.teks(); self.assertIn('Pengingat', isi); self.assertIn('Nenek', isi); self.assertIn('7 hari lagi', isi)
+        self.assertNotIn('2 hari lagi', isi)
+        self.assertEqual(jalankan_pengingat(self.db, self.k, self.t + timedelta(hours=1)), 0)    # sudah hari itu: tidak diulang
+        self.assertEqual(len(self.k.terkirim), 1)
+        self.assertEqual(jalankan_pengingat(self.db, self.k, self.t + timedelta(days=1)), 1)    # 30 Nov: ulang tahun Sepupu "besok"
+        self.assertIn('Sepupu', self.k.terkirim[-1][1]); self.assertIn('besok', self.k.terkirim[-1][1])
+
+    def test_pengingat_menunggu_jam_dan_senyap_bila_kosong(self):
+        from asisten.pengingat import jalankan_pengingat
+        profil.simpan_orang(self.db, self.u['id'], 'Nenek', 'wafat', '2026-10-28')               # hari ke-40 = 6 Des (7 hari lagi)
+        profil.simpan_preferensi(self.db, self.u['id'], pengingat=1, jam_pengingat='09:00')
+        self.assertEqual(jalankan_pengingat(self.db, self.k, self.t), 0)                          # 07:00 < 09:00
+        self.assertEqual(jalankan_pengingat(self.db, self.k, self.t + timedelta(hours=3)), 1)     # 10:00 WIB
+
+    def test_pengingat_gagal_kirim_tidak_dicatat(self):
+        from asisten.pengingat import jalankan_pengingat
+        profil.simpan_orang(self.db, self.u['id'], 'Nenek', 'wafat', '2026-10-28')
+        profil.simpan_preferensi(self.db, self.u['id'], pengingat=1, jam_pengingat='06:00')
+        k = KlienPalsu(galat=GalatTelegram(500, 'galat'))
+        self.assertEqual(jalankan_pengingat(self.db, k, self.t), 0)
+        self.assertEqual(jalankan_pengingat(self.db, self.k, self.t), 1)                          # dicoba lagi karena belum tercatat
+
+    def test_hapus_data_ikut_menghapus_entri(self):
+        profil.simpan_orang(self.db, self.u['id'], 'Kakek', 'wafat', '2001-01-01')
+        profil.hapus_pengguna(self.db, self.u['id'])
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM orang').fetchone()[0], 0)

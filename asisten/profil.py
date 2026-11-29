@@ -67,13 +67,13 @@ def simpan_lokasi_utama(db, pid: int, nama: str, lat: float, lon: float, elev: f
 
 
 def preferensi(db, pid: int) -> dict:
-    r = db.execute('SELECT metode, ihtiyat, imsak, kriteria FROM preferensi WHERE pengguna_id = ?', (pid,)).fetchone()
-    return dict(r) if r else {'metode': 'persatuanIslam', 'ihtiyat': 2, 'imsak': 10, 'kriteria': 'aritmetis'}
+    r = db.execute('SELECT metode, ihtiyat, imsak, kriteria, pengingat, jam_pengingat FROM preferensi WHERE pengguna_id = ?', (pid,)).fetchone()
+    return dict(r) if r else {'metode': 'persatuanIslam', 'ihtiyat': 2, 'imsak': 10, 'kriteria': 'aritmetis', 'pengingat': 0, 'jam_pengingat': '06:00'}
 
 
 def simpan_preferensi(db, pid: int, **nilai) -> None:
-    """Ubah sebagian preferensi (metode, ihtiyat, imsak, kriteria). Kunci lain diabaikan."""
-    sah = {k: v for k, v in nilai.items() if k in ('metode', 'ihtiyat', 'imsak', 'kriteria') and v is not None}
+    """Ubah sebagian preferensi (metode, ihtiyat, imsak, kriteria, pengingat, jam_pengingat). Kunci lain diabaikan."""
+    sah = {k: v for k, v in nilai.items() if k in ('metode', 'ihtiyat', 'imsak', 'kriteria', 'pengingat', 'jam_pengingat') and v is not None}
     if not sah:
         return
     with db:
@@ -89,6 +89,49 @@ def konteks_bot(db, pid: int) -> dict:
     if lok:
         ctx['lokasi'] = lok
     return ctx
+
+
+# ── orang (lahir/wafat) & pengingat ─────────────────────────────────
+MAKS_ORANG = 50
+
+
+def simpan_orang(db, pid: int, nama: str, jenis: str, tgl: str, jam: str | None = None) -> dict:
+    """Tambah atau perbarui (nama+jenis yang sama) satu entri; ValueError bila daftar penuh."""
+    nama = nama.strip()[:60]
+    with db:
+        ada = db.execute('SELECT id FROM orang WHERE pengguna_id = ? AND nama = ? AND jenis = ?', (pid, nama, jenis)).fetchone()
+        if not ada and db.execute('SELECT COUNT(*) FROM orang WHERE pengguna_id = ?', (pid,)).fetchone()[0] >= MAKS_ORANG:
+            raise ValueError(f'Daftar penuh (maksimum {MAKS_ORANG} entri). Hapus sebagian dengan /lupakan.')
+        db.execute('INSERT INTO orang (pengguna_id, nama, jenis, tgl, jam) VALUES (?, ?, ?, ?, ?) '
+                   'ON CONFLICT (pengguna_id, nama, jenis) DO UPDATE SET tgl = excluded.tgl, jam = excluded.jam',
+                   (pid, nama, jenis, tgl, jam if jenis == 'lahir' else None))
+        r = db.execute('SELECT * FROM orang WHERE pengguna_id = ? AND nama = ? AND jenis = ?', (pid, nama, jenis)).fetchone()
+    return dict(r)
+
+
+def daftar_orang(db, pid: int) -> list:
+    return [dict(r) for r in db.execute('SELECT * FROM orang WHERE pengguna_id = ? ORDER BY nama COLLATE NOCASE, jenis', (pid,))]
+
+
+def hapus_orang(db, pid: int, oid: int) -> bool:
+    with db:
+        return db.execute('DELETE FROM orang WHERE id = ? AND pengguna_id = ?', (oid, pid)).rowcount > 0
+
+
+def pengguna_pengingat(db) -> list:
+    """Pengguna aktif yang menyalakan pengingat, beserta jam pengingat dan lokasi utamanya (bila ada)."""
+    return [dict(r) for r in db.execute('SELECT p.*, f.jam_pengingat, f.kriteria FROM pengguna p JOIN preferensi f ON f.pengguna_id = p.id '
+                                        'WHERE p.aktif = 1 AND f.pengingat = 1 AND p.telegram_chat_id IS NOT NULL')]
+
+
+def sudah_diingatkan(db, pid: int, tanggal: str) -> bool:
+    return db.execute('SELECT 1 FROM pengingat_log WHERE pengguna_id = ? AND tanggal = ?', (pid, tanggal)).fetchone() is not None
+
+
+def catat_pengingat(db, pid: int, tanggal: str) -> None:
+    with db:
+        db.execute('INSERT OR IGNORE INTO pengingat_log (pengguna_id, tanggal) VALUES (?, ?)', (pid, tanggal))
+        db.execute('DELETE FROM pengingat_log WHERE pengguna_id = ? AND tanggal < date(?, "-30 days")', (pid, tanggal))
 
 
 # ── tautan web ──────────────────────────────────────────────────────

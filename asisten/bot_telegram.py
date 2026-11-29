@@ -8,6 +8,7 @@ import time
 from config import Config  # noqa: F401  (memuat .env)
 
 from asisten import db as basisdata, profil
+from asisten.pengingat import jalankan_pengingat
 from asisten.perintah import PERINTAH, Asisten
 from asisten.telegram import GalatTelegram, KlienTelegram
 
@@ -39,11 +40,14 @@ def jalankan() -> None:
     except GalatTelegram as e:
         log.warning('Menu perintah tidak terpasang: %s', e)
     log.info('Bot berjalan (Ctrl+C untuk berhenti). Basis data: %s', basisdata.lokasi_berkas())
-    jeda = 1
+    jeda, terakhir_ingat = 1, 0.0
     while True:
         try:
             proses_satu_putaran(db, klien, asisten)
             jeda = 1
+            if time.monotonic() - terakhir_ingat >= 60:           # pengingat diperiksa tiap menit
+                terakhir_ingat = time.monotonic()
+                jalankan_pengingat(db, klien)
         except GalatTelegram as e:                          # jaringan putus / pembatasan: tunggu lalu coba lagi, jeda makin panjang
             log.warning('%s; mencoba lagi dalam %d detik', e, jeda)
             time.sleep(jeda)

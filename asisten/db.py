@@ -51,7 +51,26 @@ CREATE TABLE percakapan (                            -- slot terakhir AstroBot a
 CREATE TABLE meta (kunci TEXT PRIMARY KEY, nilai TEXT NOT NULL);
 """
 
-MIGRASI = [SKEMA_V1]                                 # versi basis data = jumlah migrasi yang sudah diterapkan
+SKEMA_V2 = """
+CREATE TABLE orang (                                 -- tanggal lahir/wafat yang disimpan pengguna untuk peringatan dan pengingat
+    id INTEGER PRIMARY KEY,
+    pengguna_id INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    nama TEXT NOT NULL,
+    jenis TEXT NOT NULL CHECK (jenis IN ('lahir', 'wafat')),
+    tgl TEXT NOT NULL,                               -- YYYY-MM-DD (Masehi)
+    jam TEXT,                                        -- HH:MM, hanya untuk 'lahir' (memengaruhi hari Hijriah/Jawa)
+    UNIQUE (pengguna_id, nama, jenis)
+);
+ALTER TABLE preferensi ADD COLUMN pengingat INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE preferensi ADD COLUMN jam_pengingat TEXT NOT NULL DEFAULT '06:00';
+CREATE TABLE pengingat_log (                         -- satu ringkasan per pengguna per tanggal lokal
+    pengguna_id INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    tanggal TEXT NOT NULL,
+    PRIMARY KEY (pengguna_id, tanggal)
+);
+"""
+
+MIGRASI = [SKEMA_V1, SKEMA_V2]                                 # versi basis data = jumlah migrasi yang sudah diterapkan
 
 
 def lokasi_berkas() -> Path:

@@ -1,6 +1,10 @@
-Peringatan: tampilkan keterangan "N hari lagi" pada tiap ulang tahun
+Bot Telegram fase 2: simpan lahir/wafat, peringatan terdekat, dan pengingat harian
 
-Dihitung di peramban dari tanggal perangkat (hari ini, besok, N hari lagi, N hari lalu).
+- Migrasi V2: tabel orang, pengingat_log, preferensi.pengingat/jam_pengingat.
+- Perintah baru: /ultah, /wafat, /daftar, /lupakan, /peringatan, /pengingat.
+- asisten/peringatan_bot.py (baca tanggal, kumpulkan kejadian) dan asisten/pengingat.py
+  (ringkasan harian pada hari H, 1, 3, 7 hari sebelumnya; dipanggil tiap menit dari loop bot).
+- Tes dan knowledge.md diperbarui.
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_016uW7hyNHrdGrJ8wL2ymEgv
