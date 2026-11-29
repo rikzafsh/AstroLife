@@ -92,6 +92,19 @@ def jawa_ke_jd(tgl: int, bln: int, thn: int) -> float:
     return 1917962.5 + a * _AMBAL_HARI + b * 42524 + c * 2835 + _js_round(d * 354.35) + _js_round(e * 29.5) + tgl
 
 
+def jawa_ke_cjdn(tgl: int, bln: int, thn: int):
+    """CJDN hari bertanggal Jawa tsb menurut `jd_ke_jawa` (kebalikan yang konsisten); None bila tanggalnya tidak ada.
+
+    `jawa_ke_jd` (port JS) memakai pembulatan lain dan bisa selisih 1 hari dari `jd_ke_jawa` pada sebagian tahun (mis. sejak 1 Sura 1962),
+    sehingga dipakai hanya sebagai tebakan awal lalu dikoreksi."""
+    tebakan = math.floor(jawa_ke_jd(tgl, bln, thn) + 0.5)
+    for geser in (0, -1, 1, -2, 2):
+        j = jd_ke_jawa(tebakan + geser - 0.5)
+        if (j['tahun'], j['bulan'], j['tanggal']) == (thn, bln, tgl):
+            return tebakan + geser
+    return None
+
+
 def jawa_info(jd: float) -> dict:
     j = jd_ke_jawa(jd)
     n = no_tahun_jawa(j['tahun'])

@@ -266,8 +266,8 @@ def konversi(sumber: str, tahun: int, bulan: int, hari: int, epoch: int = 2, kab
     elif s == 'jawa':
         if not 1 <= bulan <= 12 or not 1 <= hari <= 30:
             raise InputError('Tanggal Jawa tidak valid.')
-        cjdn = int(kalender.jawa_ke_jd(hari, bulan, tahun) + 0.5)
-        if kalender.jd_ke_jawa(cjdn - 0.5)['tanggal'] != hari:
+        cjdn = kalender.jawa_ke_cjdn(hari, bulan, tahun)
+        if cjdn is None:
             raise InputError('Tanggal Jawa tidak valid (bulan itu hanya 29 hari pada tahun tersebut).')
     else:
         raise InputError("Sistem kalender harus 'masehi', 'hijriah', atau 'jawa'.")

@@ -12,6 +12,8 @@ Skyfield), menilai keterlihatannya dari lokasi pengguna, lalu memeriksa prakiraa
 | Beranda (`/`) | siap: tanggal, fase Bulan, cuaca malam ini, event mendatang (semuanya dihitung, bukan data tetap) |
 | Waktu Salat & Kiblat (`/islamic/`) | siap: jadwal salat 9 metode (hisab berdetik + ihtiyat), imsak, fajar/senja, istiwa, ⅓ malam, arah kiblat (bola/elipsoid/Vincenty), rasydulqiblat harian & tahunan, puasa sunah |
 | Lab Kalender (`/calendar/`) | siap: Masehi ↔ Hijriah (aritmetis + hisab MABIMS/Ummul Qura/Wujudul Hilal/KHGT) ↔ Jawa (siklus kurup) + weton/pawukon + Jyotiṣa, plus tabel perbandingan kalender Hijriah & Jawa |
+| Peringatan (`/peringatan/`) | siap: ulang tahun dalam kalender Masehi, Hijriah, Jawa, weton, wuku, dan Jawa Kuno (hari berganti saat magrib; tithi pada saat lahir) + hari peringatan kematian (3, 7, 40, 100, mendak, 1000 hari) |
+| Asisten (`/asisten/`, `python -m asisten.bot_telegram`) | siap: bot Telegram + tautan akun web (lihat knowledge.md) |
 | AstroBot | berjalan: intent + perhitungan nyata + retrieval BM25 atas 29 artikel (tanpa LLM luar) |
 
 ## Menjalankan

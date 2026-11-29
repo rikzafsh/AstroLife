@@ -1,10 +1,11 @@
-Asisten Telegram fase 1: profil, basis data SQLite, bot Telegram, dan tautan web
+Menu Peringatan: ulang tahun multi-kalender dan hari peringatan kematian
 
-- paket asisten/: db (migrasi), profil, render, klien Telegram, perintah bot, loop long polling
-- identitas lewat chat_id Telegram; /tautkan -> kode 6 digit -> sesi web (cookie HttpOnly, hanya hash disimpan)
-- AstroBot dipakai ulang lewat konteks lokasi/salat/Hijriah dari profil; slot percakapan disimpan 30 menit
-- halaman /asisten/ dan API profil; menu "Asisten"; hapus akun dan data
-- tes tanpa jaringan (klien Telegram palsu); knowledge.md dan .env.example diperbarui
+- /peringatan/: tab Ulang Tahun (Masehi, Hijriah, Jawa, weton 35 hari, wuku 210 hari, Jawa Kuno/tithi) dengan filter kalender
+- hari Hijriah/Jawa berganti saat magrib (jam & lokasi lahir); tithi Jawa Kuno dihitung pada saat lahir, tanggalnya aturan udaya
+- tab Kematian: 3/7/40/100 hari, mendak pisan/pindo, 1000 hari; teks salin ejaan Latin-Jawa (cocok dengan contoh)
+- jyotisa_cari: masa, batas tithi, kemunculan tithi (dibagi dengan prasasti Beranda); ejaan_jawa
+- perbaiki konversi Jawa->Masehi: jawa_ke_cjdn konsisten dengan jd_ke_jawa (sebelumnya selisih 1 hari sejak 1 Sura 1962)
+- tes baru (20), README dan knowledge.md diperbarui
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_016uW7hyNHrdGrJ8wL2ymEgv

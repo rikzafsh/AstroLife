@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+
+{% block title %}Ulang Tahun &amp; Kematian - AstroLife{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div>
+        <h1 class="text-3xl font-bold text-ink flex items-center gap-3">
+            <i data-lucide="cake" class="w-8 h-8 text-rose-400"></i> Ulang Tahun &amp; Kematian
+        </h1>
+        <p class="text-sm text-slate-400 mt-1 max-w-3xl">
+            Hitung ulang tahun mendatang dalam kalender Masehi, Hijriah, Jawa Mataraman (termasuk weton dan wuku), dan Jawa Kuno, serta hari-hari peringatan kematian.
+            Data yang Anda isi hanya dipakai untuk menghitung dan tidak disimpan.
+        </p>
+    </div>
+
+    <div role="tablist" class="inline-flex rounded-xl p-1 gap-1" style="background:var(--surface-2)">
+        <button role="tab" id="tab-lahir" aria-selected="true" class="tab-btn ui-btn ui-btn-sm"><i data-lucide="cake" class="w-4 h-4"></i> Ulang Tahun</button>
+        <button role="tab" id="tab-wafat" aria-selected="false" class="tab-btn ui-btn ui-btn-sm"><i data-lucide="flower-2" class="w-4 h-4"></i> Kematian</button>
+    </div>
+
+    <!-- ULANG TAHUN -->
+    <section id="pnl-lahir" class="space-y-6">
+        <form id="f-lahir" class="glass-panel rounded-2xl p-5 sm:p-6 space-y-4" onsubmit="return false">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label class="block text-xs text-slate-400">Tanggal lahir (Masehi)
+                    <input id="l-tanggal" type="date" required min="1700-01-01" max="2100-12-31" class="mt-1 w-full text-sm">
+                </label>
+                <label class="block text-xs text-slate-400">Jam lahir (opsional)
+                    <input id="l-jam" type="time" class="mt-1 w-full text-sm">
+                    <span class="block mt-1 text-[11px]">Menentukan hari Hijriah/Jawa (berganti saat magrib) dan tithi Jawa Kuno. Kosong = dianggap 12:00.</span>
+                </label>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="relative text-xs text-slate-400">
+                    <label for="l-kota">Lokasi lahir</label>
+                    <input id="l-kota" type="text" autocomplete="off" placeholder="Ketik nama kota untuk mengganti" class="mt-1 w-full text-sm" role="combobox" aria-expanded="false" aria-controls="l-kota-list">
+                    <ul id="l-kota-list" role="listbox" class="hidden absolute z-20 left-0 right-0 mt-1 rounded-xl overflow-hidden text-sm shadow-lg" style="background:var(--surface-solid);border:1px solid var(--line-strong)"></ul>
+                    <span id="l-lokasi-info" class="block mt-1 text-[11px]"></span>
+                </div>
+                <label class="block text-xs text-slate-400">Kriteria Hijriah
+                    <select id="l-kriteria" class="mt-1 w-full text-sm">
+                        {% for k, n in kriteria %}<option value="{{ k }}">{{ n }}</option>{% endfor %}
+                    </select>
+                </label>
+            </div>
+            <div class="flex flex-wrap items-end gap-4">
+                <label class="block text-xs text-slate-400">Tampilkan
+                    <select id="l-tahun" class="mt-1 text-sm">
+                        {% for n in (1, 2, 3, 5, 10) %}<option value="{{ n }}" {{ 'selected' if n == 3 }}>{{ n }} ulang tahun ke depan</option>{% endfor %}
+                    </select>
+                </label>
+                <button id="btn-lahir" class="ui-btn ui-btn-primary"><i data-lucide="calculator" class="w-4 h-4"></i> Hitung</button>
+                <span id="l-galat" class="text-sm" style="color:#e11d48" role="alert"></span>
+            </div>
+        </form>
+
+        <div id="hasil-lahir" class="space-y-6" hidden>
+            <div id="kartu-lahir" class="glass-panel rounded-2xl p-5 sm:p-6 space-y-4"></div>
+            <div id="filter" class="flex flex-wrap gap-2" role="group" aria-label="Filter kalender"></div>
+            <div id="grup" class="space-y-6"></div>
+        </div>
+    </section>
+
+    <!-- KEMATIAN -->
+    <section id="pnl-wafat" class="space-y-6" hidden>
+        <form id="f-wafat" class="glass-panel rounded-2xl p-5 sm:p-6 flex flex-wrap items-end gap-4" onsubmit="return false">
+            <label class="block text-xs text-slate-400">Tanggal wafat (Masehi)
+                <input id="w-tanggal" type="date" required min="1700-01-01" max="2100-12-31" class="mt-1 text-sm">
+            </label>
+            <button id="btn-wafat" class="ui-btn ui-btn-primary"><i data-lucide="calculator" class="w-4 h-4"></i> Hitung</button>
+            <span id="w-galat" class="text-sm" style="color:#e11d48" role="alert"></span>
+        </form>
+        <div id="hasil-wafat" class="glass-panel rounded-2xl p-5 sm:p-6 space-y-4" hidden>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="text-lg font-bold text-ink aksara" id="w-judul"></h2>
+                <button id="btn-salin" class="ui-btn ui-btn-sm"><i data-lucide="copy" class="w-4 h-4"></i> <span>Salin teks</span></button>
+            </div>
+            <ol id="w-daftar" class="space-y-3"></ol>
+            <p class="text-xs text-slate-500">
+                Hari ke-1 adalah hari wafat; hari ke-n dihitung wafat + (n-1) hari. Mendak = tanggal Jawa yang sama pada tahun Jawa berikutnya.
+                Tanggal Jawa menurut hari sipil (Sultan Agungan, kurup).
+            </p>
+        </div>
+    </section>
+</div>
+
+<style>
+  .tab-btn[aria-selected=true] { background:rgb(var(--sky-500) / .18); box-shadow:inset 0 0 0 1px rgb(var(--sky-500) / .5); }
+  .chip-filter { cursor:pointer; }
+  .chip-filter[aria-pressed=true] { background:rgb(var(--sky-500) / .18); box-shadow:inset 0 0 0 1px rgb(var(--sky-500) / .6); font-weight:600; }
+  .baris-ulang:first-of-type { border-top:0; }
+  .baris-ulang { border-top:1px solid rgba(100,116,139,.25); display:grid; grid-template-columns:3.2rem 1fr; gap:.75rem; align-items:start; }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = (id) => document.getElementById(id), P = window.AstroPrefs, API = '{{ url_for("peringatan.index") }}api/';
+    const el = (tag, cls, teks) => { const e = document.createElement(tag); if (cls) e.className = cls; if (teks != null) e.textContent = teks; return e; };
+    const refresh = () => window.lucide && window.lucide.createIcons();
+
+    // ---- tab ----
+    function tab(nama) {
+        for (const k of ['lahir', 'wafat']) { $('tab-' + k).setAttribute('aria-selected', k === nama); $('pnl-' + k).hidden = k !== nama; }
+    }
+    $('tab-lahir').addEventListener('click', () => tab('lahir'));
+    $('tab-wafat').addEventListener('click', () => tab('wafat'));
+
+    // ---- lokasi lahir: bawaan dari pengaturan, bisa diganti dengan mencari kota ----
+    let lok = null;
+    const adaTz = (l) => l.tz !== null && l.tz !== undefined && l.tz !== '' && Number.isFinite(+l.tz);     // pengaturan boleh membiarkan zona waktu otomatis
+    function setLokasi(l) {
+        lok = l;
+        $('l-kota').value = '';
+        const tz = adaTz(l) ? `zona UTC${l.tz >= 0 ? '+' : ''}${l.tz}` : 'zona waktu otomatis dari bujur';
+        $('l-lokasi-info').textContent = `Dipakai: ${l.nama || 'Lokasi pengaturan'} (${(+l.lat).toFixed(3)}, ${(+l.lon).toFixed(3)}, ${tz}) - menentukan waktu magrib.`;
+    }
+    function lokasiPengaturan() { const l = P.get().lokasi; setLokasi({nama: l.nama, lat: l.lat, lon: l.lon, elev: l.elev || 0, tz: l.tz}); }
+    lokasiPengaturan();
+    $('l-kriteria').value = (P.get().hijriah || {}).kriteria || 'aritmetis';
+    if ($('l-kriteria').value === '') $('l-kriteria').value = 'aritmetis';
+
+    let tCari;
+    $('l-kota').addEventListener('input', () => {
+        clearTimeout(tCari);
+        const q = $('l-kota').value.trim(), ul = $('l-kota-list');
+        if (q.length < 2) { ul.classList.add('hidden'); return; }
+        tCari = setTimeout(async () => {
+            try {
+                const j = await (await fetch('{{ url_for("main.api_kota") }}?q=' + encodeURIComponent(q))).json();
+                ul.replaceChildren(...(j.hasil || []).map((k) => {
+                    const li = el('li', 'px-3 py-2 cursor-pointer text-ink', `${k.nama}${k.provinsi ? ', ' + k.provinsi : ''}`);
+                    li.setAttribute('role', 'option');
+                    li.addEventListener('mousedown', (e) => { e.preventDefault(); setLokasi(k); ul.classList.add('hidden'); });
+                    return li;
+                }));
+                ul.classList.toggle('hidden', !ul.children.length);
+            } catch (e) { ul.classList.add('hidden'); }
+        }, 200);
+    });
+    $('l-kota').addEventListener('blur', () => $('l-kota-list').classList.add('hidden'));
+
+    // ---- ulang tahun ----
+    let data = null, saring = 'semua';
+    const FILTER = [['semua', 'Semua'], ['masehi', 'Masehi'], ['hijriah', 'Hijriah'], ['jawa', 'Jawa'], ['weton', 'Weton'], ['wuku', 'Wuku'], ['jawakuno', 'Jawa Kuno']];
+
+    function blok(judul, nilai, sub, aksara) {
+        const d = el('div', 'space-y-0.5');
+        d.append(el('div', 'text-[11px] uppercase tracking-wider text-slate-400', judul), el('div', 'font-semibold text-ink' + (aksara ? ' aksara' : ''), nilai));
+        if (sub) d.append(el('div', 'text-xs text-slate-400', sub));
+        return d;
+    }
+    function tampilLahir(l) {
+        const k = $('kartu-lahir'), kisi = el('div', 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4');
+        const m = l.masehi, jw = l.jawa, jk = l.jawa_kuno;
+        kisi.append(
+            blok('Masehi', `${m.hari} ${m.pasaran}, ${m.teks}`, m.jam ? `pukul ${m.jam}` : 'jam dianggap 12:00'),
+            blok('Hijriah', l.hijriah.teks),
+            blok('Jawa Mataraman', jw.teks, `Weton ${jw.weton} (neptu ${jw.neptu}), wuku ${jw.wuku}`),
+            blok('Jawa Kuno', jk.ringkas, `Tiŧi ${jk.tithi}, pakṣa ${jk.paksa}${jk.adhika ? ' (masa adhika)' : ''}`, true));
+        k.replaceChildren(kisi);
+        const cat = l.setelah_magrib
+            ? `Lahir setelah magrib (${l.magrib}): hari Hijriah dan Jawa sudah berganti ke hari berikutnya (weton ${jw.weton}).`
+            : `Lahir sebelum magrib (${l.magrib || '-'}): hari Hijriah dan Jawa sama dengan hari Masehi.`;
+        k.append(el('p', 'text-xs text-slate-400', cat));
+        const p = el('p', 'aksara text-lg leading-relaxed text-ink', jk.prasasti);
+        k.append(el('div', 'text-[11px] uppercase tracking-wider text-slate-400', 'Prasasti saat lahir'), p);
+        if (jk.adhika) k.append(el('p', 'text-xs text-slate-400', 'Lahir pada masa adhika: ulang tahun Jawa Kuno memakai masa biasa (nija) bernama sama.'));
+    }
+    function baris(b, kunci) {
+        const r = el('div', 'baris-ulang py-2'), n = el('div', 'text-xs text-slate-400 pt-1', `ke-${b.ke}`);
+        const isi = el('div', 'space-y-0.5');
+        isi.append(el('div', 'font-semibold text-ink', `${b.hari} ${b.pasaran}, ${b.tanggal}`));
+        if (b.kalender) isi.append(el('div', 'text-sm text-slate-300' + (kunci === 'jawakuno' ? ' aksara' : ''), b.kalender));
+        if (b.berlaku) isi.append(el('div', 'text-xs text-slate-400', `tithi berlaku ${b.berlaku}`));
+        if (b.malam) isi.append(el('div', 'text-xs text-slate-400', `dimulai magrib ${b.malam}`));
+        if (b.catatan) isi.append(el('div', 'text-xs', b.catatan));
+        r.append(n, isi);
+        return r;
+    }
+    function tampilGrup() {
+        const g = $('grup'); g.replaceChildren();
+        for (const x of data.grup) {
+            if (saring !== 'semua' && x.kalender !== saring) continue;
+            const s = el('section', 'glass-panel rounded-2xl p-5 sm:p-6');
+            s.append(el('h3', 'font-bold text-ink', x.judul), el('p', 'text-xs text-slate-400 mb-2', x.keterangan));
+            if (!x.daftar.length) s.append(el('p', 'text-sm text-slate-400', 'Tidak ada dalam rentang ini.'));
+            x.daftar.forEach((b) => s.append(baris(b, x.kalender)));
+            g.append(s);
+        }
+    }
+    function tampilFilter() {
+        $('filter').replaceChildren(...FILTER.map(([k, n]) => {
+            const b = el('button', 'ui-chip chip-filter', n); b.type = 'button'; b.setAttribute('aria-pressed', k === saring);
+            b.addEventListener('click', () => { saring = k; tampilFilter(); tampilGrup(); });
+            return b;
+        }));
+    }
+    $('btn-lahir').addEventListener('click', async () => {
+        $('l-galat').textContent = '';
+        const q = new URLSearchParams({tanggal: $('l-tanggal').value, jam: $('l-jam').value, kriteria: $('l-kriteria').value, tahun: $('l-tahun').value,
+                                       lat: lok.lat, lon: lok.lon, elev: lok.elev || 0});
+        if (adaTz(lok)) q.set('tz', lok.tz);
+        if (!$('l-tanggal').value) { $('l-galat').textContent = 'Isi tanggal lahir.'; return; }
+        try {
+            const r = await fetch(API + 'ulang-tahun?' + q), j = await r.json();
+            if (!r.ok) throw new Error(j.message);
+            data = j; $('hasil-lahir').hidden = false; tampilLahir(j.lahir); tampilFilter(); tampilGrup(); refresh();
+        } catch (e) { $('l-galat').textContent = e.message || 'Gagal menghitung.'; }
+    });
+
+    // ---- kematian ----
+    let teksSalin = '';
+    $('btn-wafat').addEventListener('click', async () => {
+        $('w-galat').textContent = '';
+        if (!$('w-tanggal').value) { $('w-galat').textContent = 'Isi tanggal wafat.'; return; }
+        try {
+            const r = await fetch(API + 'kematian?tanggal=' + $('w-tanggal').value), j = await r.json();
+            if (!r.ok) throw new Error(j.message);
+            teksSalin = j.teks;
+            $('w-judul').textContent = j.teks.split('\n')[0];
+            $('w-daftar').replaceChildren(...j.butir.map((b, i) => {
+                const li = el('li', 'rounded-xl p-3 space-y-0.5'); li.style.background = 'var(--surface-2)';
+                li.append(el('div', 'font-semibold text-ink aksara', `${i === 0 ? '🥀 ' : ''}${b.label} ꧇ ${b.weton}`),
+                          el('div', 'text-sm text-slate-300 aksara', `Masèhi : ${b.masehi}`), el('div', 'text-sm text-slate-300 aksara', `Jåwå : ${b.jawa}`));
+                if (b.catatan) li.append(el('div', 'text-xs text-slate-400', b.catatan));
+                return li;
+            }));
+            $('hasil-wafat').hidden = false; refresh();
+        } catch (e) { $('w-galat').textContent = e.message || 'Gagal menghitung.'; }
+    });
+    $('btn-salin').addEventListener('click', async () => {
+        const label = $('btn-salin').querySelector('span');
+        try { await navigator.clipboard.writeText(teksSalin); label.textContent = 'Tersalin'; }
+        catch (e) {
+            const t = el('textarea'); t.value = teksSalin; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); label.textContent = 'Tersalin';
+        }
+        setTimeout(() => { label.textContent = 'Salin teks'; }, 1800);
+    });
+})();
+</script>
+{% endblock %}
