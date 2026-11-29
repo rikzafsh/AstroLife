@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}Asisten Telegram - AstroLife{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div>
+        <h1 class="text-3xl font-bold text-ink flex items-center gap-3">
+            <i data-lucide="send" class="w-8 h-8 text-sky-400"></i> Asisten Telegram
+        </h1>
+        <p class="text-sm text-slate-400 mt-1">
+            Tanya AstroBot, atur lokasi, dan terima informasi langsung dari Telegram. Tautkan peramban ini agar pengaturan di web dan di Telegram sama.
+        </p>
+    </div>
+
+    <!-- Belum terhubung -->
+    <section id="belum" class="glass-panel rounded-2xl p-5 sm:p-6 space-y-4" hidden>
+        <ol class="text-sm space-y-2 list-decimal pl-5 text-slate-300">
+            <li>Buka bot di Telegram{% if bot_username %}: <a class="underline" href="https://t.me/{{ bot_username }}" target="_blank" rel="noopener">@{{ bot_username }}</a>{% endif %} dan kirim <code>/mulai</code>.</li>
+            <li>Kirim <code>/tautkan</code>. Bot membalas dengan kode 6 digit (berlaku 10 menit, sekali pakai).</li>
+            <li>Masukkan kode itu di bawah.</li>
+        </ol>
+        <form id="f-kode" class="flex flex-wrap items-center gap-3" onsubmit="return false">
+            <input id="kode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456" aria-label="Kode tautan"
+                   class="rounded-xl px-4 py-2 text-lg tracking-widest w-40">
+            <button id="btn-tautkan" class="ui-btn ui-btn-primary"><i data-lucide="link" class="w-4 h-4"></i> Tautkan</button>
+            <span id="galat" class="text-sm" style="color:#e11d48" role="alert"></span>
+        </form>
+    </section>
+
+    <!-- Sudah terhubung -->
+    <section id="sudah" class="glass-panel rounded-2xl p-5 sm:p-6 space-y-4" hidden>
+        <div class="flex items-center gap-2 text-sm">
+            <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400"></i>
+            Terhubung sebagai <b id="nama" class="text-ink"></b>
+        </div>
+        <ul class="text-sm space-y-1 text-slate-300">
+            <li>Lokasi akun: <b id="a-lokasi" class="text-ink"></b></li>
+            <li>Metode salat: <b id="a-metode" class="text-ink"></b></li>
+            <li>Kriteria Hijriah: <b id="a-hijriah" class="text-ink"></b></li>
+        </ul>
+        <div class="flex flex-wrap gap-2">
+            <button id="btn-ambil" class="ui-btn ui-btn-sm"><i data-lucide="download" class="w-4 h-4"></i> Pakai pengaturan akun di peramban ini</button>
+            <button id="btn-kirim" class="ui-btn ui-btn-sm"><i data-lucide="upload" class="w-4 h-4"></i> Simpan pengaturan peramban ke akun</button>
+            <button id="btn-keluar" class="ui-btn ui-btn-sm"><i data-lucide="log-out" class="w-4 h-4"></i> Putuskan peramban ini</button>
+            <button id="btn-hapus" class="ui-btn ui-btn-sm" style="color:#e11d48"><i data-lucide="trash-2" class="w-4 h-4"></i> Hapus akun dan semua data</button>
+        </div>
+        <p id="info" class="text-sm text-slate-400" role="status"></p>
+    </section>
+
+    <p class="text-xs text-slate-500">
+        Data yang disimpan di server hanya: ID obrolan Telegram, nama depan, lokasi utama, dan preferensi salat/Hijriah. Anda dapat menghapusnya kapan saja
+        (tombol di atas atau perintah <code>/hapusdata</code> di Telegram).
+    </p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = (id) => document.getElementById(id), P = window.AstroPrefs, URL_API = '{{ url_for("asisten.index") }}api/';
+    let akun = null;
+
+    async function api(jalur, metode = 'GET', isi) {
+        const r = await fetch(URL_API + jalur, {method: metode, headers: isi ? {'Content-Type': 'application/json'} : {}, body: isi ? JSON.stringify(isi) : undefined});
+        return {ok: r.ok, data: await r.json().catch(() => ({}))};
+    }
+    function tampil(a) {
+        akun = a && a.terhubung ? a : null;
+        $('belum').hidden = !!akun; $('sudah').hidden = !akun;
+        if (!akun) return;
+        $('nama').textContent = akun.nama || 'pengguna Telegram';
+        $('a-lokasi').textContent = akun.lokasi ? `${akun.lokasi.nama} (${akun.lokasi.lat.toFixed(3)}, ${akun.lokasi.lon.toFixed(3)})` : 'belum diatur';
+        $('a-metode').textContent = akun.nama_metode + ` · ihtiyat ${akun.salat.ihtiyat} mnt`;
+        $('a-hijriah').textContent = akun.nama_kriteria;
+    }
+    const info = (t) => { $('info').textContent = t; };
+
+    $('btn-tautkan').addEventListener('click', async () => {
+        $('galat').textContent = '';
+        const r = await api('tautkan', 'POST', {kode: $('kode').value});
+        if (r.ok) { $('kode').value = ''; tampil(r.data); } else $('galat').textContent = r.data.message || 'Gagal menautkan.';
+    });
+    $('kode').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-tautkan').click(); });
+    $('btn-ambil').addEventListener('click', () => {
+        const patch = {salat: akun.salat, hijriah: akun.hijriah};
+        if (akun.lokasi) patch.lokasi = akun.lokasi;
+        P.set(patch); info('Pengaturan akun sudah dipakai di peramban ini.');
+    });
+    $('btn-kirim').addEventListener('click', async () => {
+        const p = P.get(), r = await api('profil', 'PUT', {lokasi: p.lokasi, salat: p.salat, hijriah: p.hijriah});
+        if (r.ok) { tampil(r.data); info('Pengaturan peramban tersimpan ke akun (juga berlaku di Telegram).'); } else info(r.data.message || 'Gagal menyimpan.');
+    });
+    $('btn-keluar').addEventListener('click', async () => { await api('keluar', 'POST', {}); tampil(null); });
+    $('btn-hapus').addEventListener('click', async () => {
+        if (!confirm('Hapus akun dan semua data Anda di server? Tindakan ini tidak dapat dibatalkan.')) return;
+        await api('akun', 'DELETE'); tampil(null);
+    });
+    api('profil').then((r) => tampil(r.data));
+})();
+</script>
+{% endblock %}

@@ -39,6 +39,7 @@ def create_app(config_class=Config):
     from app.routes.calendar import calendar_bp
     from app.routes.islamic import islamic_bp
     from app.routes.bot import bot_bp
+    from app.routes.asisten import asisten_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(observation_bp, url_prefix='/observation')
@@ -46,5 +47,6 @@ def create_app(config_class=Config):
     app.register_blueprint(calendar_bp, url_prefix='/calendar')
     app.register_blueprint(islamic_bp, url_prefix='/islamic')
     app.register_blueprint(bot_bp, url_prefix='/bot')
+    app.register_blueprint(asisten_bp, url_prefix='/asisten')
 
     return app

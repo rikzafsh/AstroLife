@@ -21,3 +21,4 @@ data/ephemeris/
 .idea/
 .DS_Store
 Thumbs.db
+data/asisten.sqlite*

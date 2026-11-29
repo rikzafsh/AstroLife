@@ -19,3 +19,6 @@ class Config:
 
     # Lokasi pengamat bawaan (dipakai di bilah atas, beranda, katalog, dan observasi)
     DEFAULT_LOCATION = {'name': 'Yogyakarta', 'lat': -7.7956, 'lon': 110.3695}
+
+    # Asisten (Telegram): username bot tanpa @ (untuk tautan 'Buka di Telegram'); token ada di TELEGRAM_BOT_TOKEN dan hanya dibaca proses bot
+    TELEGRAM_BOT_USERNAME = os.getenv('TELEGRAM_BOT_USERNAME', '')
