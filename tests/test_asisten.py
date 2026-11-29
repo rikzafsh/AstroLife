@@ -404,3 +404,35 @@ class TesPengingatSalat(unittest.TestCase):
     def test_mati_secara_bawaan(self):
         from asisten.pengingat import jalankan_pengingat_salat as J
         self.assertEqual(J(self.db, self.k, self.t + timedelta(minutes=20)), 0)
+
+
+class TesRuteOrang(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        os.environ['ASISTEN_DB'] = f'{self.tmp.name}/a.sqlite'; self.addCleanup(os.environ.pop, 'ASISTEN_DB', None)
+        self.c = create_app().test_client()
+        db = D.buka(); u = profil.pengguna_telegram(db, 5, 'Budi'); self.kode = profil.buat_kode_tautan(db, u['id']); db.close()
+
+    def tautkan(self):
+        self.assertEqual(self.c.post('/asisten/api/tautkan', json={'kode': self.kode}).status_code, 200)
+
+    def test_butuh_tautan(self):
+        self.assertEqual(self.c.get('/asisten/api/orang').status_code, 401)
+        self.assertEqual(self.c.post('/asisten/api/orang', json={}).status_code, 401)
+        self.assertEqual(self.c.delete('/asisten/api/orang/1').status_code, 401)
+
+    def test_simpan_baca_hapus(self):
+        self.tautkan()
+        r = self.c.post('/asisten/api/orang', json={'jenis': 'lahir', 'nama': 'Ibu', 'tgl': '1999-02-05', 'jam': '18:30'})
+        self.assertEqual(r.status_code, 200); oid = r.get_json()['orang']['id']
+        self.assertEqual(self.c.post('/asisten/api/orang', json={'jenis': 'wafat', 'nama': 'Kakek', 'tgl': '2001-01-01', 'jam': '10:00'}).get_json()['orang']['jam'], None)
+        self.assertEqual([o['nama'] for o in self.c.get('/asisten/api/orang').get_json()['orang']], ['Ibu', 'Kakek'])
+        for salah in ({'jenis': 'x', 'nama': 'A', 'tgl': '2000-01-01'}, {'jenis': 'lahir', 'nama': '', 'tgl': '2000-01-01'},
+                      {'jenis': 'lahir', 'nama': 'A', 'tgl': 'besok'}, {'jenis': 'lahir', 'nama': 'A', 'tgl': '1500-01-01'}):
+            self.assertEqual(self.c.post('/asisten/api/orang', json=salah).status_code, 400, salah)
+        self.assertEqual(self.c.delete(f'/asisten/api/orang/{oid}').status_code, 200)
+        self.assertEqual(self.c.delete(f'/asisten/api/orang/{oid}').status_code, 404)
+
+    def test_halaman_peringatan_memuat_bagian_akun(self):
+        h = self.c.get('/peringatan/').get_data(as_text=True)
+        self.assertIn('id="simpan-lahir"', h); self.assertIn('/asisten/api/orang', h)

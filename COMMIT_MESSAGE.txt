@@ -1,8 +1,8 @@
-Bot Telegram: pengingat sebelum waktu salat
+Sinkronkan daftar lahir/wafat antara web dan bot
 
-- Migrasi V3: preferensi.salat_menit dan tabel salat_log.
-- Perintah /pengingatsalat 15|mati; pengingat sekali per waktu salat wajib.
-- Dipanggil tiap menit dari loop bot; tes dan knowledge.md diperbarui.
+- API /asisten/api/orang (GET, POST, DELETE) dengan sesi tautan Telegram.
+- Halaman Peringatan: pilih dari daftar akun, simpan ke akun, dan hapus (tampil hanya bila tertaut).
+- Tes dan knowledge.md diperbarui.
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_016uW7hyNHrdGrJ8wL2ymEgv

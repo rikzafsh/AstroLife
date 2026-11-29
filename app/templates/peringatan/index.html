@@ -10,7 +10,7 @@
         </h1>
         <p class="text-sm text-slate-400 mt-1 max-w-3xl">
             Hitung ulang tahun mendatang dalam kalender Masehi, Hijriah, Jawa Mataraman (termasuk weton dan wuku), dan Jawa Kuno, serta hari-hari peringatan kematian.
-            Data yang Anda isi hanya dipakai untuk menghitung dan tidak disimpan.
+            Data yang Anda isi hanya dipakai untuk menghitung dan tidak disimpan, kecuali Anda menautkan akun Telegram dan menekan Simpan (lihat <a href="{{ url_for('asisten.index') }}" class="underline">AstroBot di Telegram</a>).
         </p>
     </div>
 
@@ -53,6 +53,17 @@
                 <button id="btn-lahir" class="ui-btn ui-btn-primary"><i data-lucide="calculator" class="w-4 h-4"></i> Hitung</button>
                 <span id="l-galat" class="text-sm" style="color:#e11d48" role="alert"></span>
             </div>
+            <div id="simpan-lahir" hidden><div class="flex flex-wrap items-end gap-3 pt-3 border-t" style="border-color:var(--line-strong)">
+                <label class="block text-xs text-slate-400">Dari daftar akun
+                    <select id="pilih-lahir" class="mt-1 text-sm min-w-[9rem]"><option value="">Pilih...</option></select>
+                </label>
+                <label class="block text-xs text-slate-400">Simpan sebagai
+                    <input id="nama-lahir" maxlength="60" placeholder="Nama" class="mt-1 text-sm">
+                </label>
+                <button type="button" id="btn-simpan-lahir" class="ui-btn ui-btn-sm"><i data-lucide="save" class="w-4 h-4"></i> Simpan ke akun</button>
+                <button type="button" id="btn-hapus-lahir" class="ui-btn ui-btn-sm" hidden><i data-lucide="trash-2" class="w-4 h-4"></i> Hapus pilihan</button>
+                <span id="info-lahir" class="text-sm text-slate-400" role="status"></span>
+            </div></div>
         </form>
 
         <div id="hasil-lahir" class="space-y-6" hidden>
@@ -73,6 +84,17 @@
             </label>
             <button id="btn-wafat" class="ui-btn ui-btn-primary"><i data-lucide="calculator" class="w-4 h-4"></i> Hitung</button>
             <span id="w-galat" class="text-sm" style="color:#e11d48" role="alert"></span>
+            <div id="simpan-wafat" class="basis-full" hidden><div class="flex flex-wrap items-end gap-3 pt-3 border-t" style="border-color:var(--line-strong)">
+                <label class="block text-xs text-slate-400">Dari daftar akun
+                    <select id="pilih-wafat" class="mt-1 text-sm min-w-[9rem]"><option value="">Pilih...</option></select>
+                </label>
+                <label class="block text-xs text-slate-400">Simpan sebagai
+                    <input id="nama-wafat" maxlength="60" placeholder="Nama" class="mt-1 text-sm">
+                </label>
+                <button type="button" id="btn-simpan-wafat" class="ui-btn ui-btn-sm"><i data-lucide="save" class="w-4 h-4"></i> Simpan ke akun</button>
+                <button type="button" id="btn-hapus-wafat" class="ui-btn ui-btn-sm" hidden><i data-lucide="trash-2" class="w-4 h-4"></i> Hapus pilihan</button>
+                <span id="info-wafat" class="text-sm text-slate-400" role="status"></span>
+            </div></div>
         </form>
         <div id="hasil-wafat" class="glass-panel rounded-2xl p-5 sm:p-6 space-y-4" hidden>
             <div class="flex flex-wrap items-center justify-between gap-3">
@@ -267,6 +289,47 @@
         }
         setTimeout(() => { label.textContent = 'Salin teks'; }, 1800);
     });
+
+    // ---- daftar akun (hanya bila peramban tertaut ke akun Telegram) ----
+    const AKUN = '{{ url_for("asisten.index") }}api/orang';
+    let orang = [];
+    const isi = {lahir: (o) => { $('l-tanggal').value = o.tgl; $('l-jam').value = o.jam || ''; }, wafat: (o) => { $('w-tanggal').value = o.tgl; }};
+    function tampilOrang() {
+        for (const k of ['lahir', 'wafat']) {
+            const sel = $('pilih-' + k), v = sel.value;
+            sel.replaceChildren(new Option('Pilih...', ''), ...orang.filter((o) => o.jenis === k).map((o) => new Option(o.nama, o.id)));
+            sel.value = v; $('btn-hapus-' + k).hidden = !sel.value;
+        }
+    }
+    async function muatOrang() {
+        try {
+            const r = await fetch(AKUN, {credentials: 'same-origin'});
+            if (!r.ok) return;                                      // belum tertaut: bagian ini tetap tersembunyi
+            orang = (await r.json()).orang;
+            $('simpan-lahir').hidden = $('simpan-wafat').hidden = false; tampilOrang(); refresh();
+        } catch (e) { /* tanpa akun: abaikan */ }
+    }
+    for (const k of ['lahir', 'wafat']) {
+        $('pilih-' + k).addEventListener('change', () => {
+            const o = orang.find((x) => String(x.id) === $('pilih-' + k).value);
+            $('btn-hapus-' + k).hidden = !o; if (!o) return;
+            isi[k](o); $('nama-' + k).value = o.nama; $('btn-' + k).click();
+        });
+        $('btn-simpan-' + k).addEventListener('click', async () => {
+            const tgl = $(k === 'lahir' ? 'l-tanggal' : 'w-tanggal').value, nama = $('nama-' + k).value.trim(), info = $('info-' + k);
+            if (!tgl || !nama) { info.textContent = 'Isi tanggal dan nama dulu.'; return; }
+            const r = await fetch(AKUN, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'},
+                                         body: JSON.stringify({jenis: k, nama, tgl, jam: k === 'lahir' ? $('l-jam').value : ''})}), j = await r.json();
+            if (!r.ok) { info.textContent = j.message || 'Gagal menyimpan.'; return; }
+            info.textContent = 'Tersimpan.'; await muatOrang(); $('pilih-' + k).value = j.orang.id; tampilOrang();
+        });
+        $('btn-hapus-' + k).addEventListener('click', async () => {
+            const id = $('pilih-' + k).value; if (!id) return;
+            const r = await fetch(AKUN + '/' + id, {method: 'DELETE', credentials: 'same-origin'});
+            $('info-' + k).textContent = r.ok ? 'Dihapus.' : 'Gagal menghapus.'; await muatOrang();
+        });
+    }
+    muatOrang();
 })();
 </script>
 {% endblock %}

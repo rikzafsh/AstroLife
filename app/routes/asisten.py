@@ -8,6 +8,7 @@ from flask import Blueprint, current_app, g, jsonify, render_template, request
 
 from app.persis import salat
 from app.services import falak_service as F
+from app.services import peringatan_service as PS
 from asisten import db as basisdata, profil
 
 asisten_bp = Blueprint('asisten', __name__)
@@ -115,3 +116,43 @@ def hapus_akun():
     r = jsonify({'status': 'success'})
     r.delete_cookie(COOKIE)
     return r
+
+
+# ── daftar lahir/wafat (dipakai halaman Peringatan dan bot) ─────────
+@asisten_bp.route('/api/orang', methods=['GET'])
+def daftar_orang():
+    p = _pengguna()
+    if not p:
+        return jsonify({'status': 'error', 'message': 'Belum terhubung ke akun.'}), 401
+    return jsonify({'status': 'success', 'orang': profil.daftar_orang(db(), p['id'])})
+
+
+@asisten_bp.route('/api/orang', methods=['POST'])
+def simpan_orang():
+    p = _pengguna()
+    if not p:
+        return jsonify({'status': 'error', 'message': 'Belum terhubung ke akun.'}), 401
+    d = request.get_json(silent=True) or {}
+    jenis, nama, jam = d.get('jenis'), str(d.get('nama') or '').strip(), (str(d.get('jam') or '').strip() or None)
+    try:
+        if jenis not in ('lahir', 'wafat') or not nama:
+            raise F.InputError('Nama dan jenis (lahir/wafat) wajib diisi.')
+        tgl = F.parse_tanggal(d.get('tgl'))
+        if jenis == 'lahir':
+            PS.data_lahir(tgl, jam, {'lat': -7.7956, 'lon': 110.3695, 'elev': 0.0, 'tz': 7.0}, 'aritmetis')      # uji jam & jangkauan hisab
+        else:
+            PS.kematian(tgl)
+        o = profil.simpan_orang(db(), p['id'], nama, jenis, tgl.isoformat(), jam)
+    except (F.InputError, ValueError) as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 400
+    return jsonify({'status': 'success', 'orang': o})
+
+
+@asisten_bp.route('/api/orang/<int:oid>', methods=['DELETE'])
+def hapus_orang(oid):
+    p = _pengguna()
+    if not p:
+        return jsonify({'status': 'error', 'message': 'Belum terhubung ke akun.'}), 401
+    if not profil.hapus_orang(db(), p['id'], oid):
+        return jsonify({'status': 'error', 'message': 'Entri tidak ditemukan.'}), 404
+    return jsonify({'status': 'success'})
