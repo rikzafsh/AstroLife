@@ -172,11 +172,16 @@
         k.append(el('div', 'text-[11px] uppercase tracking-wider text-slate-400', 'Prasasti saat lahir'), p);
         if (jk.adhika) k.append(el('p', 'text-xs text-slate-400', 'Lahir pada masa adhika: ulang tahun Jawa Kuno memakai masa biasa (nija) bernama sama.'));
     }
+    function lagi(iso) {                                            // selisih hari kalender dari hari ini (tanggal perangkat)
+        const t = new Date(), a = Date.UTC(t.getFullYear(), t.getMonth(), t.getDate());
+        const [y, m, d] = iso.split('-').map(Number), n = Math.round((Date.UTC(y, m - 1, d) - a) / 864e5);
+        return n === 0 ? 'hari ini' : n === 1 ? 'besok' : n > 1 ? `${n} hari lagi` : `${-n} hari lalu`;
+    }
     function baris(b, kunci, tag) {
         const r = el('div', 'baris-ulang py-2'), n = el('div', 'text-xs text-slate-400 pt-1', `ke-${b.ke}`);
         const isi = el('div', 'space-y-0.5'), judul = el('div', 'font-semibold text-ink', `${b.hari} ${b.pasaran}, ${b.tanggal}`);
         if (tag) { const c = el('span', 'ui-chip ml-2 !py-0 !text-[11px] align-middle font-normal', tag); judul.append(c); }
-        isi.append(judul);
+        isi.append(judul, el('div', 'text-xs font-semibold text-sky-400', lagi(b.iso)));
         if (b.kalender) isi.append(el('div', 'text-sm text-slate-300' + (kunci === 'jawakuno' ? ' aksara' : ''), b.kalender));
         if (b.berlaku) isi.append(el('div', 'text-xs text-slate-400', `tithi berlaku ${b.berlaku}`));
         if (b.malam) isi.append(el('div', 'text-xs text-slate-400', `dimulai magrib ${b.malam}`));

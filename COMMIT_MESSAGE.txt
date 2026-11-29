@@ -1,10 +1,6 @@
-Ringkas navbar, mode tampilan ulang tahun, dan teks kematian berbahasa Indonesia
+Peringatan: tampilkan keterangan "N hari lagi" pada tiap ulang tahun
 
-- Navbar: Asisten digabung ke AstroBot (tombol "Telegram" di halaman AstroBot);
-  hapus tombol Bantuan dan subjudul logo; Pengaturan hanya ikon.
-- Peringatan: pilihan "Per kalender" atau "Campur, urut terdekat" dengan chip kalender.
-- Kematian: ejaan Indonesia tanpa diakritik, fon normal; hapus ejaan_jawa.py.
-- Perbarui tes, knowledge.md, README.md.
+Dihitung di peramban dari tanggal perangkat (hari ini, besok, N hari lagi, N hari lalu).
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_016uW7hyNHrdGrJ8wL2ymEgv
