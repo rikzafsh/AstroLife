@@ -48,8 +48,51 @@
         <p id="info" class="text-sm text-slate-400" role="status"></p>
     </section>
 
+    <!-- Manajer notifikasi (hanya bila terhubung) -->
+    <section id="notif" class="space-y-6" hidden>
+        <div class="glass-panel rounded-2xl p-5 sm:p-6 space-y-4">
+            <h2 class="text-lg font-bold text-ink flex items-center gap-2"><i data-lucide="bell-ring" class="w-5 h-5 text-sky-400"></i> Notifikasi otomatis</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="space-y-2">
+                    <label class="flex items-center gap-2 text-sm text-ink"><input id="n-harian" type="checkbox"> Ringkasan harian ulang tahun dan peringatan kematian</label>
+                    <label class="block text-xs text-slate-400">Dikirim sekitar pukul (waktu lokasi akun)
+                        <input id="n-jam" type="time" value="06:00" class="mt-1 block text-sm">
+                    </label>
+                    <p class="text-[11px] text-slate-500">Memberi tahu hari ini, besok, 3, dan 7 hari sebelumnya, dari daftar tanggal tersimpan di bawah.</p>
+                </div>
+                <label class="block text-xs text-slate-400">Pengingat sebelum waktu salat wajib
+                    <select id="n-salat" class="mt-1 block text-sm">
+                        <option value="0">Mati</option>{% for m in (5, 10, 15, 30, 60) %}<option value="{{ m }}">{{ m }} menit sebelumnya</option>{% endfor %}
+                    </select>
+                </label>
+            </div>
+            <div class="flex items-center gap-3"><button id="n-simpan" class="ui-btn ui-btn-primary ui-btn-sm"><i data-lucide="save" class="w-4 h-4"></i> Simpan</button><span id="n-info" class="text-sm text-slate-400" role="status"></span></div>
+        </div>
+
+        <div class="glass-panel rounded-2xl p-5 sm:p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="text-lg font-bold text-ink flex items-center gap-2"><i data-lucide="calendar-clock" class="w-5 h-5 text-sky-400"></i> Pengingat terjadwal</h2>
+                <button id="p-semua" class="ui-btn ui-btn-sm" hidden><i data-lucide="x" class="w-4 h-4"></i> Batalkan semua</button>
+            </div>
+            <ul id="p-daftar" class="divide-y" style="border-color:rgba(100,116,139,.25)"></ul>
+            <p id="p-kosong" class="text-sm text-slate-400">Belum ada. Tekan tombol <b>🔔 Ingatkan di Telegram</b> pada event, jadwal salat, puasa, atau ulang tahun, atau tambah manual di bawah.</p>
+            <form id="p-form" class="flex flex-wrap items-end gap-3 pt-3 border-t" style="border-color:rgba(100,116,139,.25)" onsubmit="return false">
+                <label class="block text-xs text-slate-400">Judul<input id="p-judul" maxlength="120" class="mt-1 block text-sm" placeholder="mis. Rapat observasi"></label>
+                <label class="block text-xs text-slate-400">Waktu (<span id="p-tz">WIB</span>)<input id="p-waktu" type="datetime-local" class="mt-1 block text-sm"></label>
+                <button id="p-tambah" class="ui-btn ui-btn-sm"><i data-lucide="plus" class="w-4 h-4"></i> Tambah</button>
+                <span id="p-info" class="text-sm text-slate-400" role="status"></span>
+            </form>
+        </div>
+
+        <div class="glass-panel rounded-2xl p-5 sm:p-6 space-y-3">
+            <h2 class="text-lg font-bold text-ink flex items-center gap-2"><i data-lucide="users" class="w-5 h-5 text-sky-400"></i> Tanggal tersimpan</h2>
+            <ul id="o-daftar" class="divide-y" style="border-color:rgba(100,116,139,.25)"></ul>
+            <p id="o-kosong" class="text-sm text-slate-400">Belum ada. Simpan lewat halaman <a class="underline" href="{{ url_for('peringatan.index') }}">Peringatan</a> atau perintah <code>/ultah</code> dan <code>/wafat</code> di Telegram.</p>
+        </div>
+    </section>
+
     <p class="text-xs text-slate-500">
-        Data yang disimpan di server hanya: ID obrolan Telegram, nama depan, lokasi utama, dan preferensi salat/Hijriah. Anda dapat menghapusnya kapan saja
+        Data yang disimpan di server hanya: ID obrolan Telegram, nama depan, lokasi utama, preferensi salat/Hijriah, tanggal lahir/wafat yang Anda simpan, dan pengingat terjadwal. Anda dapat menghapusnya kapan saja
         (tombol di atas atau perintah <code>/hapusdata</code> di Telegram).
     </p>
 </div>
@@ -68,13 +111,16 @@
     function tampil(a) {
         akun = a && a.terhubung ? a : null;
         $('belum').hidden = !!akun; $('sudah').hidden = !akun;
-        if (!akun) return;
+        if (!akun) { sembunyiNotif(); return; }
         $('nama').textContent = akun.nama || 'pengguna Telegram';
         $('a-lokasi').textContent = akun.lokasi ? `${akun.lokasi.nama} (${akun.lokasi.lat.toFixed(3)}, ${akun.lokasi.lon.toFixed(3)})` : 'belum diatur';
         $('a-metode').textContent = akun.nama_metode + ` · ihtiyat ${akun.salat.ihtiyat} mnt`;
         $('a-hijriah').textContent = akun.nama_kriteria;
+        muatNotifNanti();
     }
+    function sembunyiNotif() { $('notif').hidden = true; }
     const info = (t) => { $('info').textContent = t; };
+    const muatNotifNanti = () => { if (typeof muatNotif === 'function') muatNotif(); };
 
     $('btn-tautkan').addEventListener('click', async () => {
         $('galat').textContent = '';
@@ -95,6 +141,45 @@
     $('btn-hapus').addEventListener('click', async () => {
         if (!confirm('Hapus akun dan semua data Anda di server? Tindakan ini tidak dapat dibatalkan.')) return;
         await api('akun', 'DELETE'); tampil(null);
+    });
+
+    // ---- manajer notifikasi ----
+    const tzAkun = () => (akun && akun.lokasi && Number.isFinite(+akun.lokasi.tz)) ? +akun.lokasi.tz : 7;
+    const dua = (n) => String(n).padStart(2, '0');
+    const fmtLokal = (ms) => { const d = new Date(ms + tzAkun() * 3600e3); return `${dua(d.getUTCDate())}/${dua(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${dua(d.getUTCHours())}:${dua(d.getUTCMinutes())}`; };
+    const el = (tag, cls, teks) => { const e = document.createElement(tag); if (cls) e.className = cls; if (teks != null) e.textContent = teks; return e; };
+    const tombolKecil = (teks, fn) => { const b = el('button', 'ui-btn ui-btn-sm', teks); b.type = 'button'; b.addEventListener('click', fn); return b; };
+    function barisDaftar(judul, ket, aksi) {
+        const li = el('li', 'py-2 flex flex-wrap items-center justify-between gap-3'), kiri = el('div', 'min-w-0');
+        kiri.append(el('div', 'text-sm font-semibold text-ink', judul), el('div', 'text-xs text-slate-400', ket)); li.append(kiri, aksi); return li;
+    }
+    async function muatNotif() {
+        $('notif').hidden = !akun; if (!akun) return;
+        $('p-tz').textContent = (akun.lokasi ? akun.lokasi.nama : 'zona akun') + ' UTC' + (tzAkun() >= 0 ? '+' : '') + tzAkun();
+        const [n, p, o] = await Promise.all([api('notifikasi'), api('pengingat'), api('orang')]);
+        if (n.ok) { $('n-harian').checked = n.data.harian.aktif; $('n-jam').value = n.data.harian.jam; $('n-salat').value = String(n.data.salat_menit); if (![...$('n-salat').options].some((x) => x.value === String(n.data.salat_menit))) $('n-salat').append(new Option(n.data.salat_menit + ' menit sebelumnya', n.data.salat_menit)), $('n-salat').value = String(n.data.salat_menit); }
+        const pl = p.ok ? p.data.pengingat : [];
+        $('p-daftar').replaceChildren(...pl.map((r) => barisDaftar(r.judul, `${fmtLokal(Date.parse(r.waktu_utc))}${r.catatan ? ' - ' + r.catatan : ''}`,
+            tombolKecil('Batal', async () => { await api('pengingat/' + r.id, 'DELETE'); muatNotif(); }))));
+        $('p-kosong').hidden = pl.length > 0; $('p-semua').hidden = pl.length < 2;
+        $('p-semua').onclick = async () => { if (confirm(`Batalkan ${pl.length} pengingat?`)) { await Promise.all(pl.map((r) => api('pengingat/' + r.id, 'DELETE'))); muatNotif(); } };
+        const ol = o.ok ? o.data.orang : [];
+        $('o-daftar').replaceChildren(...ol.map((r) => barisDaftar(r.nama, `${r.jenis === 'lahir' ? 'Lahir' : 'Wafat'} ${r.tgl}${r.jam ? ' pukul ' + r.jam : ''}`,
+            tombolKecil('Hapus', async () => { await api('orang/' + r.id, 'DELETE'); muatNotif(); }))));
+        $('o-kosong').hidden = ol.length > 0;
+        if (window.lucide) lucide.createIcons();
+    }
+    $('n-simpan').addEventListener('click', async () => {
+        const r = await api('notifikasi', 'PUT', {harian: {aktif: $('n-harian').checked, jam: $('n-jam').value || '06:00'}, salat_menit: Number($('n-salat').value)});
+        $('n-info').textContent = r.ok ? 'Tersimpan.' : (r.data.message || 'Gagal menyimpan.');
+    });
+    $('p-tambah').addEventListener('click', async () => {
+        const w = $('p-waktu').value, judul = $('p-judul').value.trim(), inf = $('p-info');
+        if (!w || !judul) { inf.textContent = 'Isi judul dan waktu.'; return; }
+        const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(w), ms = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - tzAkun() * 3600e3;
+        const r = await api('pengingat', 'POST', {judul, waktu_utc: new Date(ms).toISOString()});
+        inf.textContent = r.ok ? 'Terjadwal.' : (r.data.message || 'Gagal.');
+        if (r.ok) { $('p-judul').value = ''; muatNotif(); }
     });
     api('profil').then((r) => tampil(r.data));
 })();

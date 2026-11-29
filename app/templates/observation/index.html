@@ -349,6 +349,7 @@
         return `?${p.toString()}`;
     }
 
+    let planTz = 7;
     function planCard(it, idx, tzl) {
         const c = COLOR[it.color] || COLOR.slate, has = it.score !== null && it.score !== undefined;
         const when = (it.best_local || it.wx.peak).replace('T', ' ');
@@ -370,6 +371,7 @@
             <div class="flex flex-wrap gap-2 pt-1">
                 <button type="button" data-i="${idx}" class="plan-analyze px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">Analisis rinci</button>
                 <a href="${URL_CATALOG}" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs">Katalog</a>
+                <span data-ing-judul="${esc(it.title)}" data-ing-lokal="${esc(it.wx.peak)}" data-ing-tz="${planTz}" data-ing-cat="${esc(when)} ${esc(tzl)} (waktu terbaik) - ${esc(it.headline)}" data-ing-kelas="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs"></span>
             </div>
         </div>`;
     }
@@ -389,7 +391,9 @@
             if (!j.covered) notes.push('Katalog tidak mencakup seluruh rentang ini; perbarui di halaman Katalog.');
             if (!j.weather_available && j.total_observable) notes.push('Prakiraan cuaca tidak dapat dimuat (periksa koneksi internet); skor tidak ditampilkan agar tidak menyesatkan.');
             note.textContent = j.total_observable ? `${j.total_observable} event dapat diamati dalam ${j.days} hari ke depan.` + (notes.length ? ' ' + notes.join(' ') : '') : `Tidak ada event yang dapat diamati dalam ${j.days} hari ke depan dengan alat ini.` + (notes.length ? ' ' + notes.join(' ') : '');
+            planTz = Number.isFinite(+j.lokasi.tz) ? +j.lokasi.tz : 7;
             list.innerHTML = j.items.map((it, i) => planCard(it, i, j.lokasi.tz_label)).join('');
+            if (window.AstroIngatkan) AstroIngatkan.pasangSemua(list);
             list.querySelectorAll('.plan-analyze').forEach(b => b.addEventListener('click', () => analyzeItem(j.items[Number(b.dataset.i)])));
         } catch (err) {
             note.textContent = 'Gagal menghubungi server.';

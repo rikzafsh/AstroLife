@@ -1,9 +1,9 @@
-Tombol "Ingatkan di Telegram" untuk event astronomi dan peringatan
+Tombol pengingat Telegram di jadwal salat, puasa, rasydulqiblat, Beranda, Observasi + manajer notifikasi
 
-- Migrasi V4: tabel pengingat_khusus; API /asisten/api/pengingat (GET, POST, DELETE).
-- Pengirim pengingat satu kali di loop bot; perintah /pengingatku dan /batal.
-- static/js/ingatkan.js: tombol dengan menu waktu; dipasang di Katalog Event dan Peringatan
-  (ulang tahun dan kematian). Belum tertaut: tombol mengarahkan ke halaman tautan Telegram.
+- ingatkan.js: pilihan waktu salat/puasa, konversi waktu lokal ke UTC, dan pasangSemua() untuk HTML berbasis teks.
+- Salat & Kiblat, Beranda, dan Observasi memakai tombol itu.
+- /asisten/: manajer notifikasi (pengaturan ringkasan harian dan pengingat salat, daftar pengingat
+  terjadwal dengan batal/tambah manual, daftar tanggal tersimpan); API /asisten/api/notifikasi.
 - Tes dan knowledge.md diperbarui.
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>

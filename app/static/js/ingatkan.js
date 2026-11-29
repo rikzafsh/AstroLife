@@ -17,9 +17,24 @@
         return [['Pagi hari itu', 0], ['Pagi sehari sebelumnya', HARI], ['Pagi seminggu sebelumnya', 7 * HARI]].map(([label, k]) => ({label: `${label} (${String(jam).padStart(2, '0')}:00)`, utcMs: pagi - k}));
     }
 
-    function tombol({judul, catatan = '', pilihan, tz = 7, kelas = ''}) {
+    // pilihan khusus: waktu salat (menit sebelum), puasa (malam sebelumnya, sahur, pagi sebelumnya)
+    function pilihanSalat(utcMs) {
+        return [['Saat waktu masuk', 0], ['5 menit sebelumnya', 5 * MNT], ['10 menit sebelumnya', 10 * MNT], ['15 menit sebelumnya', 15 * MNT], ['30 menit sebelumnya', 30 * MNT]].map(([label, d]) => ({label, utcMs: utcMs - d}));
+    }
+    function pilihanPuasa(iso, tz) {
+        const [y, m, d] = iso.split('-').map(Number), awal = Date.UTC(y, m - 1, d) - tz * JAM;
+        return [['Malam sebelumnya (20:00)', -4 * JAM], ['Waktu sahur (03:00)', 3 * JAM], ['Pagi sehari sebelumnya (06:00)', -18 * JAM]].map(([label, k]) => ({label, utcMs: awal + k}));
+    }
+    // "YYYY-MM-DD HH:MM[:SS]" atau "YYYY-MM-DDTHH:MM" (waktu lokal) -> epoch ms UTC; "DD-MM-YYYY" diterima juga
+    function lokalKeUtc(str, tz) {
+        let m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(str);
+        if (!m) { const k = /^(\d{2})-(\d{2})-(\d{4})[ T](\d{2}):(\d{2})/.exec(str); if (!k) return NaN; m = [k[0], k[3], k[2], k[1], k[4], k[5]]; }
+        return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - tz * JAM;
+    }
+
+    function tombol({judul, catatan = '', pilihan, tz = 7, kelas = '', ringkas = false}) {
         const akar = document.createElement('span'); akar.style.cssText = 'position:relative;display:inline-block';
-        const b = document.createElement('button'); b.type = 'button'; b.className = kelas; b.textContent = '🔔 Ingatkan di Telegram';
+        const b = document.createElement('button'); b.type = 'button'; b.className = kelas; b.textContent = ringkas ? '🔔' : '🔔 Ingatkan di Telegram'; b.title = 'Ingatkan di Telegram'; b.setAttribute('aria-label', 'Ingatkan di Telegram: ' + judul);
         b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false');
         const info = document.createElement('span'); info.setAttribute('role', 'status'); info.style.cssText = 'margin-left:8px;font-size:12px;opacity:.8';
         const menu = document.createElement('div'); menu.setAttribute('role', 'menu'); menu.hidden = true;
@@ -34,7 +49,7 @@
             o.textContent = `${p.label} - ${fmt(p.utcMs, tz)}${lewat ? ' (sudah lewat)' : ''}`; o.disabled = lewat; if (lewat) o.style.opacity = '.45';
             o.addEventListener('mouseenter', () => { if (!lewat) o.style.background = 'rgba(100,116,139,.18)'; }); o.addEventListener('mouseleave', () => { o.style.background = 'transparent'; });
             o.addEventListener('click', async (ev) => {
-                ev.stopPropagation(); tutup(); info.textContent = 'Menjadwalkan...';
+                ev.stopPropagation(); ev.preventDefault(); tutup(); info.textContent = 'Menjadwalkan...';
                 try {
                     const r = await fetch(API, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'},
                                                 body: JSON.stringify({judul, catatan, waktu_utc: new Date(p.utcMs).toISOString()})});
@@ -45,11 +60,23 @@
             });
             menu.append(o);
         }
-        b.addEventListener('click', (ev) => { ev.stopPropagation(); const buka = menu.hidden; menu.hidden = !buka; b.setAttribute('aria-expanded', buka); });
+        b.addEventListener('click', (ev) => { ev.stopPropagation(); ev.preventDefault(); const buka = menu.hidden; menu.hidden = !buka; b.setAttribute('aria-expanded', buka); });
         document.addEventListener('click', tutup);
         document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') tutup(); });
         akar.append(b, menu, info);
         return akar;
     }
-    window.AstroIngatkan = {tombol, pilihanWaktu, pilihanTanggal};
+    // Untuk halaman yang merender HTML sebagai teks: tulis <span data-ing-judul data-ing-lokal data-ing-tz data-ing-jenis data-ing-cat>, lalu panggil pasangSemua(akar).
+    // jenis: waktu (bawaan) | salat | puasa (data-ing-lokal = YYYY-MM-DD)
+    function pasangSemua(akar) {
+        (akar || document).querySelectorAll('[data-ing-judul]:not([data-ing-siap])').forEach((e) => {
+            e.dataset.ingSiap = '1';
+            const tz = Number(e.dataset.ingTz || 7), jenis = e.dataset.ingJenis || 'waktu', lokal = e.dataset.ingLokal;
+            let pilihan;
+            if (jenis === 'puasa') pilihan = pilihanPuasa(lokal, tz);
+            else { const ms = lokalKeUtc(lokal, tz); if (!Number.isFinite(ms)) return; pilihan = jenis === 'salat' ? pilihanSalat(ms) : pilihanWaktu(ms); }
+            e.append(tombol({judul: e.dataset.ingJudul, catatan: e.dataset.ingCat || '', pilihan, tz, kelas: e.dataset.ingKelas || 'ui-btn ui-btn-sm', ringkas: e.dataset.ingRingkas === '1'}));
+        });
+    }
+    window.AstroIngatkan = {tombol, pilihanWaktu, pilihanTanggal, pilihanSalat, pilihanPuasa, lokalKeUtc, pasangSemua};
 })();

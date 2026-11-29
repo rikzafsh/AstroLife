@@ -523,3 +523,32 @@ class TesPengingatKhusus(unittest.TestCase):
             self.assertEqual(c.post('/asisten/api/pengingat', json=salah).status_code, 400, salah)
         self.assertEqual(c.delete(f'/asisten/api/pengingat/{rid}').status_code, 200)
         self.assertEqual(c.delete(f'/asisten/api/pengingat/{rid}').status_code, 404)
+
+
+class TesRuteNotifikasi(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        os.environ['ASISTEN_DB'] = f'{self.tmp.name}/a.sqlite'; self.addCleanup(os.environ.pop, 'ASISTEN_DB', None)
+        self.c = create_app().test_client()
+        db = D.buka(); u = profil.pengguna_telegram(db, 5, 'Budi'); self.pid = u['id']; kode = profil.buat_kode_tautan(db, u['id']); db.close()
+        self.kode = kode
+
+    def test_butuh_tautan(self):
+        self.assertEqual(self.c.get('/asisten/api/notifikasi').status_code, 401)
+        self.assertEqual(self.c.put('/asisten/api/notifikasi', json={'salat_menit': 10}).status_code, 401)
+
+    def test_baca_simpan_validasi(self):
+        self.c.post('/asisten/api/tautkan', json={'kode': self.kode})
+        j = self.c.get('/asisten/api/notifikasi').get_json()
+        self.assertEqual((j['harian'], j['salat_menit']), ({'aktif': False, 'jam': '06:00'}, 0))
+        j = self.c.put('/asisten/api/notifikasi', json={'harian': {'aktif': True, 'jam': '07:30'}, 'salat_menit': 15}).get_json()
+        self.assertEqual((j['harian'], j['salat_menit']), ({'aktif': True, 'jam': '07:30'}, 15))
+        db = D.buka(); self.addCleanup(db.close)
+        p = profil.preferensi(db, self.pid); self.assertEqual((p['pengingat'], p['jam_pengingat'], p['salat_menit']), (1, '07:30', 15))
+        for salah in ({'harian': {'aktif': True, 'jam': '25:00'}}, {'harian': {'jam': 'pagi'}}, {'salat_menit': 500}, {'salat_menit': 'x'}):
+            self.assertEqual(self.c.put('/asisten/api/notifikasi', json=salah).status_code, 400, salah)
+        self.assertEqual(self.c.get('/asisten/api/notifikasi').get_json()['salat_menit'], 15)             # yang gagal tidak mengubah apa pun
+
+    def test_halaman_memuat_manajer(self):
+        h = self.c.get('/asisten/').get_data(as_text=True)
+        self.assertIn('id="notif"', h); self.assertIn('Pengingat terjadwal', h)

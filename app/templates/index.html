@@ -47,6 +47,7 @@
       <div class="big" id="salat-kini">Memuat…</div>
       <ul>
         <li id="salat-berikut">&nbsp;</li>
+        <li id="salat-ing"></li>
         <li class="hitung" id="salat-hitung"></li>
         <li id="salat-metode" style="font-size:12px;"></li>
       </ul>
@@ -188,9 +189,11 @@
                 const c = TIER[e.rarity.tier], t = e.time_local;
                 return `<a class="ev" style="--c:${c}" href="${URL_CAT}">
                     <div class="t">${Number(t.slice(8, 10))} ${MON[Number(t.slice(5, 7)) - 1]}<small>${esc(t.slice(11))} ${esc(j.lokasi.tz_label)}</small></div>
-                    <div><div class="n">${esc(e.title)}</div><div class="h">${esc(e.visibility.headline)}</div><div class="h evw" data-i="${i}" data-w="${esc(e.wx.default)}" data-cat="${esc(e.category)}">Cuaca: memuat…</div></div>
+                    <div><div class="n">${esc(e.title)}</div><div class="h">${esc(e.visibility.headline)}</div><div class="h evw" data-i="${i}" data-w="${esc(e.wx.default)}" data-cat="${esc(e.category)}">Cuaca: memuat…</div>
+                    <span class="inline-block" data-ing-judul="${esc(e.title)}" data-ing-lokal="${esc(t)}" data-ing-tz="${j.lokasi.tz}" data-ing-cat="${esc(t.slice(0, 16))} ${esc(j.lokasi.tz_label)}" data-ing-kelas="ui-btn ui-btn-sm"></span></div>
                     <span class="r">${esc(e.rarity.label)}</span></a>`;
             }).join('') + notes;
+            if (window.AstroIngatkan) AstroIngatkan.pasangSemua($('upcoming'));
             if (window.lucide) lucide.createIcons();
             cuacaEvent(j.lokasi);
         } catch (e) {
@@ -212,6 +215,8 @@
             const k = j.salat.sekarang, b = j.salat.berikut;
             $('salat-kini').textContent = k ? k.nama : 'Tidak tersedia';
             $('salat-berikut').innerHTML = b ? `Berikutnya: <b>${esc(b.nama)}</b> pukul <b>${jamLokal(b.ms)}</b> ${esc(j.tz_label)}` : 'Waktu salat tidak tersedia di lokasi ini';
+            const slot = $('salat-ing'); slot.replaceChildren();
+            if (b && window.AstroIngatkan) slot.append(AstroIngatkan.tombol({judul: 'Waktu ' + b.nama, catatan: `pukul ${jamLokal(b.ms)} ${j.tz_label} (${j.salat.metode})`, pilihan: AstroIngatkan.pilihanSalat(b.ms), tz: tzLok, kelas: 'ui-btn ui-btn-sm'}));
             $('salat-metode').textContent = j.salat.metode;
             $('prasasti').textContent = j.prasasti.teks;
         } catch (e) {

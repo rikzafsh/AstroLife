@@ -197,3 +197,45 @@ def batal_pengingat(rid):
     if not profil.batalkan_pengingat(db(), p['id'], rid):
         return jsonify({'status': 'error', 'message': 'Pengingat tidak ditemukan.'}), 404
     return jsonify({'status': 'success'})
+
+
+# ── pengaturan notifikasi otomatis ──────────────────────────────────
+def _json_notifikasi(pid: int) -> dict:
+    pref = profil.preferensi(db(), pid)
+    return {'harian': {'aktif': bool(pref['pengingat']), 'jam': pref['jam_pengingat']}, 'salat_menit': pref['salat_menit']}
+
+
+@asisten_bp.route('/api/notifikasi', methods=['GET'])
+def baca_notifikasi():
+    p = _pengguna()
+    if not p:
+        return jsonify({'status': 'error', 'message': 'Belum terhubung ke akun.'}), 401
+    return jsonify({'status': 'success', **_json_notifikasi(p['id'])})
+
+
+@asisten_bp.route('/api/notifikasi', methods=['PUT'])
+def simpan_notifikasi():
+    """JSON: harian {aktif, jam 'HH:MM'} dan/atau salat_menit (0 = mati, 1-120)."""
+    p = _pengguna()
+    if not p:
+        return jsonify({'status': 'error', 'message': 'Belum terhubung ke akun.'}), 401
+    d = request.get_json(silent=True) or {}
+    try:
+        isi = {}
+        if 'harian' in d:
+            h = d['harian'] or {}
+            isi['pengingat'] = 1 if h.get('aktif') else 0
+            if h.get('jam') is not None:
+                jam = str(h['jam'])
+                if not (len(jam) == 5 and jam[2] == ':' and jam[:2].isdigit() and jam[3:].isdigit() and int(jam[:2]) < 24 and int(jam[3:]) < 60):
+                    raise ValueError('Jam harus berformat HH:MM.')
+                isi['jam_pengingat'] = jam
+        if 'salat_menit' in d:
+            m = int(d['salat_menit'])
+            if not 0 <= m <= 120:
+                raise ValueError('Pengingat salat: 0 (mati) sampai 120 menit.')
+            isi['salat_menit'] = m
+    except (TypeError, ValueError) as e:
+        return jsonify({'status': 'error', 'message': str(e) if 'Jam' in str(e) or 'salat' in str(e) else 'Data tidak valid.'}), 400
+    profil.simpan_preferensi(db(), p['id'], **isi)
+    return jsonify({'status': 'success', **_json_notifikasi(p['id'])})

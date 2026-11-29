@@ -92,7 +92,11 @@
     if (!r.ok || j.status !== 'success') throw new Error(j.message || 'Gagal menghitung.');
     return j;
   }
-  const row = (a, b, c, aktif) => '<div class="flex justify-between items-center px-3.5 py-2.5 rounded-xl border ' + (aktif ? 'bg-emerald-500/15 border-emerald-500/60 ring-1 ring-emerald-500/40' : 'bg-slate-900/60 border-slate-800') + '"><span class="text-slate-200 font-medium">' + a + (aktif ? ' <span class="ml-1.5 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-600 text-white">berikutnya</span>' : '') + '</span><span class="text-right">' + b + (c ? '<span class="block text-[11px] text-slate-400 font-mono">' + c + '</span>' : '') + '</span></div>';
+  const row = (a, b, c, aktif, extra) => '<div class="flex justify-between items-center px-3.5 py-2.5 rounded-xl border ' + (aktif ? 'bg-emerald-500/15 border-emerald-500/60 ring-1 ring-emerald-500/40' : 'bg-slate-900/60 border-slate-800') + '"><span class="text-slate-200 font-medium">' + a + (aktif ? ' <span class="ml-1.5 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-600 text-white">berikutnya</span>' : '') + '</span><span class="text-right">' + b + (c ? '<span class="block text-[11px] text-slate-400 font-mono">' + c + '</span>' : '') + (extra ? '<span class="block mt-1">' + extra + '</span>' : '') + '</span></div>';
+
+  const attr = (o) => Object.entries(o).map(([k, v]) => ' data-ing-' + k + '="' + esc(v) + '"').join('');
+  const ing = (o) => '<span class="inline-block"' + attr(o) + '></span>';
+  const pasang = (id) => window.AstroIngatkan && AstroIngatkan.pasangSemua($(id));
 
   async function salat() {
     const q = lokQS(); q.set('date', $('date').value); const sp = P.get().salat; q.set('method', sp.metode); q.set('ihtiyat', sp.ihtiyat); q.set('imsak', sp.imsak); $('ringkas-metode').textContent = namaMetode();
@@ -102,8 +106,10 @@
     const lokal = new Date(Date.now() + j.lokasi.tz * 3600e3), hariIni = lokal.toISOString().slice(0, 10), jamIni = lokal.toISOString().slice(11, 16);
     const berikut = j.tanggal === hariIni ? j.waktu.find(w => w.jadwal.jam && w.jadwal.jam.slice(0, 5) > jamIni && !/terbit|duha|tengah/i.test(w.nama)) : null;
     $('salat').innerHTML = j.waktu.map(w => w.jadwal.jam
-      ? row(esc(w.nama), '<span class="text-ink font-mono font-bold text-base">' + w.jadwal.jam + '</span>', 'hisab ' + w.hisab.jam, w === berikut)
+      ? row(esc(w.nama), '<span class="text-ink font-mono font-bold text-base">' + w.jadwal.jam + '</span>', 'hisab ' + w.hisab.jam, w === berikut,
+            ing({judul: 'Waktu ' + w.nama, lokal: j.tanggal + ' ' + w.jadwal.jam, tz: j.lokasi.tz, jenis: 'salat', ringkas: '1', cat: j.tanggal + ' pukul ' + w.jadwal.jam + ' ' + j.lokasi.tz_label + ' (' + j.metode.nama + ')'}))
       : row(esc(w.nama), '<span class="text-amber-300 text-[11px]">' + esc(w.jadwal.keterangan) + '</span>')).join('');
+    pasang('salat');
     $('salat-metode').textContent = j.metode.nama + ' — Subuh: ' + j.metode.subuh + '; Isya: ' + j.metode.isya + '. Ihtiyat ' + j.ihtiyat_menit + ' menit.' + (j.ramadan != null ? (j.ramadan ? ' Interval Isya Ramadan dipakai (kriteria Ummul Qura).' : '') : '');
     const a = j.astronomis.map(x => '<div class="flex justify-between"><span>' + esc(x.nama) + '</span><span class="font-mono">' + (x.jam || '—') + '</span></div>').join('');
     const sm = j.sepertiga_malam;
@@ -124,20 +130,22 @@
   async function rasydul() {
     const q = lokQS(); q.set('date', $('date').value); q.set('days', $('rq-days').value); q.set('year', $('rq-year').value); q.set('years', $('rq-years').value); q.set('qibla', $('rq-q').value);
     const j = await get('{{ url_for("islamic.rasydulqiblat") }}', q);
-    const ev = l => l.length ? l.map(e => '<b class="font-mono">' + e.jam + '</b> <span class="text-slate-500">t ' + e.tinggi + '°' + (e.dekat_zenit ? ' · dekat zenit' : '') + '</span>').join('<br>') : '—';
+    const ev = (l, tgl, nama) => l.length ? l.map(e => '<b class="font-mono">' + e.jam + '</b> <span class="text-slate-500">t ' + e.tinggi + '°' + (e.dekat_zenit ? ' · dekat zenit' : '') + '</span> ' + ing({judul: nama, lokal: tgl + ' ' + e.jam, tz: tzr, ringkas: '1', cat: nama + ' - ' + tgl + ' pukul ' + e.jam})).join('<br>') : '—';
     const th = c => '<th class="text-left font-semibold text-slate-400 py-1.5 pr-3">' + c + '</th>', td = c => '<td class="py-1.5 pr-3 align-top">' + c + '</td>';
-    const c = e => '<b>' + e.tanggal + '</b> ' + e.jam + '<br><span class="text-slate-500">Makkah ' + e.jam_makkah + ' · ' + (e.matahari_di_lokasi.terlihat ? 'Matahari di lokasi t ' + e.matahari_di_lokasi.tinggi + '°' : 'malam di lokasi') + '</span>';
+    const tzr = j.lokasi && j.lokasi.tz != null ? j.lokasi.tz : 7;
+    const c = (e, nama) => '<b>' + e.tanggal + '</b> ' + e.jam + '<br><span class="text-slate-500">Makkah ' + e.jam_makkah + ' · ' + (e.matahari_di_lokasi.terlihat ? 'Matahari di lokasi t ' + e.matahari_di_lokasi.tinggi + '°' : 'malam di lokasi') + '</span>'
+      + (nama && e.matahari_di_lokasi.terlihat ? '<br>' + ing({judul: nama, lokal: e.tanggal + ' ' + e.jam, tz: tzr, ringkas: '1', cat: 'Matahari tepat di atas Ka\'bah, ' + e.tanggal + ' pukul ' + e.jam + ' waktu lokasi'}) : '');
     $('rq-tahunan').innerHTML = '<tr>' + ['Tahun', 'Rasydul 1 (Matahari di zenit Ka\'bah)', 'Rasydul 2', 'Antipoda 1 (nadir)', 'Antipoda 2'].map(th).join('') + '</tr>' +
-      j.tahunan.map(t => '<tr class="border-t border-slate-800">' + td('<b>' + t.tahun + '</b>') + td(c(t.rasydul1)) + td(c(t.rasydul2)) + td(c(t.antipoda1)) + td(c(t.antipoda2)) + '</tr>').join('');
+      j.tahunan.map(t => '<tr class="border-t border-slate-800">' + td('<b>' + t.tahun + '</b>') + td(c(t.rasydul1, 'Rasydulqiblat 1')) + td(c(t.rasydul2, 'Rasydulqiblat 2')) + td(c(t.antipoda1)) + td(c(t.antipoda2)) + '</tr>').join('');
     $('rq-harian').innerHTML = '<tr>' + ['Tanggal', 'Bayangan tegak → kiblat (azimut Matahari ' + j.azimut_bayangan.toFixed(1) + '°)', 'Matahari tepat di arah kiblat (azimut ' + j.arah_kiblat.derajat.toFixed(1) + '°)'].map(th).join('') + '</tr>' +
-      j.harian.map(h => '<tr class="border-t border-slate-800">' + td(h.hari + ', ' + h.tanggal) + td(ev(h.bayangan_ke_kiblat)) + td(ev(h.matahari_di_kiblat)) + '</tr>').join('');
-    $('rq-note').textContent = j.catatan;
+      j.harian.map(h => '<tr class="border-t border-slate-800">' + td(h.hari + ', ' + h.tanggal) + td(ev(h.bayangan_ke_kiblat, h.tanggal, 'Bayangan tegak menuju kiblat')) + td(ev(h.matahari_di_kiblat, h.tanggal, 'Matahari tepat di arah kiblat')) + '</tr>').join('');
+    pasang('rq-tahunan'); pasang('rq-harian'); $('rq-note').textContent = j.catatan;
   }
   async function puasa() {
     const q = lokQS(); q.set('date', $('date').value); q.set('days', 45); q.set('kriteria', P.get().hijriah.kriteria);
     const j = await get('{{ url_for("islamic.puasa") }}', q);
-    $('puasa').innerHTML = j.jadwal.map(p => '<div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800"><div class="flex justify-between"><b class="' + (p.status === 'wajib' ? 'text-amber-300' : p.status === 'haram' ? 'text-rose-300' : 'text-emerald-300') + '">' + esc(p.status === 'sunah' ? p.jenis.join(', ') : p.status) + '</b><span class="text-slate-400">' + esc(p.hari) + ', ' + p.tanggal + '</span></div><div class="text-slate-300">' + esc(p.hijriah) + (p.peristiwa ? ' — ' + esc(p.peristiwa) : '') + '</div></div>').join('') || '<p class="text-slate-400">Tidak ada.</p>';
-    $('puasa-note').textContent = j.catatan;
+    $('puasa').innerHTML = j.jadwal.map(p => '<div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800"><div class="flex justify-between"><b class="' + (p.status === 'wajib' ? 'text-amber-300' : p.status === 'haram' ? 'text-rose-300' : 'text-emerald-300') + '">' + esc(p.status === 'sunah' ? p.jenis.join(', ') : p.status) + '</b><span class="text-slate-400">' + esc(p.hari) + ', ' + p.tanggal + '</span></div><div class="text-slate-300">' + esc(p.hijriah) + (p.peristiwa ? ' — ' + esc(p.peristiwa) : '') + '</div><div class="pt-2">' + ing({judul: 'Puasa ' + (p.status === 'sunah' ? p.jenis.join(', ') : p.status), lokal: p.tanggal, tz: (j.lokasi && j.lokasi.tz != null) ? j.lokasi.tz : (Number.isFinite(+P.get().lokasi.tz) ? +P.get().lokasi.tz : 7), jenis: 'puasa', cat: p.hari + ', ' + p.tanggal + ' - ' + p.hijriah + (p.peristiwa ? ' - ' + p.peristiwa : '')}) + '</div></div>').join('') || '<p class="text-slate-400">Tidak ada.</p>';
+    pasang('puasa'); $('puasa-note').textContent = j.catatan;
   }
   async function semua() {
     $('err').textContent = '';
