@@ -37,7 +37,10 @@ def _pengguna():
 
 
 def _terlalu_sering() -> bool:
-    t, riwayat = time.time(), _percobaan[request.remote_addr or '-']
+    t = time.time()
+    for ip in [ip for ip, r in _percobaan.items() if not r or t - r[-1] > JENDELA]:
+        del _percobaan[ip]                                       # buang IP yang sudah tenang agar dict tidak membengkak
+    riwayat = _percobaan[request.remote_addr or '-']
     while riwayat and t - riwayat[0] > JENDELA:
         riwayat.popleft()
     if len(riwayat) >= BATAS_PERCOBAAN:

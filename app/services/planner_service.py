@@ -17,6 +17,7 @@ from datetime import datetime
 
 from app.services import astro_core as ac
 from app.services.weather_service import fetch_hourly_forecast, get_weather_at
+from app.services.waktu import utc_sekarang
 
 def moon_illumination(when_utc: datetime) -> float:
     """Fraksi cahaya Bulan 0..1 dari elongasi Bulan-Matahari (aproksimasi fase)."""
@@ -151,7 +152,7 @@ def plan(doc: dict, lat: float, lon: float, sky: str, tz: float, instrument: str
     pada WAKTU TERBAIKNYA, diurutkan dari skor tertinggi. Bila prakiraan tidak dapat diambil, skor tidak dikarang (None).
     """
     from catalog import service as S
-    now_utc = now_utc or datetime.utcnow()
+    now_utc = now_utc or utc_sekarang()
     days = max(1, min(int(days), FORECAST_MAX_DAYS))
     items = S.upcoming(doc, lat, lon, sky, tz, now_utc, days, observable_only=True, max_rank=GEAR_RANK.get(instrument, 4))
     forecast_ok = fetch_hourly_forecast(lat, lon) is not None if items else False

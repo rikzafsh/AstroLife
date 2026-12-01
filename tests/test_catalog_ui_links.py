@@ -87,7 +87,7 @@ class FeasibilityLocalTime(unittest.TestCase):
 
     def post(self, body, off=25200, now=None):
         """off = utc_offset_seconds yang dilaporkan penyedia cuaca untuk lokasi (WIB 25200, WIT 32400)."""
-        with T.net(T.payload(20, off=off, start=datetime(2026, 11, 1), days=30)), mock.patch.object(O, 'datetime', fake_now(now or self.NOW)):
+        with T.net(T.payload(20, off=off, start=datetime(2026, 11, 1), days=30)), mock.patch.object(O, 'utc_sekarang', fake_now(now or self.NOW)):
             return create_app().test_client().post('/observation/api/feasibility', json=body)
 
     def test_local_time_conversion_and_default_tz(self):

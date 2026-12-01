@@ -111,21 +111,3 @@ def fasting_schedule(start: date, days: int = 30, kriteria: str = 'aritmetis') -
     return rows
 
 
-def hijri_calendar_month(year: int, month: int) -> dict:
-    """Satu bulan Hijriah penuh (untuk tampilan kalender) dengan padanan Masehi."""
-    if not 1 <= month <= 12:
-        raise ValueError('Bulan Hijriah tidak valid.')
-    n = cs.hijri_month_length(year, month)
-    first = cs.hijri_to_jdn(year, month, 1)
-    days = []
-    for i in range(n):
-        jdn = first + i
-        gy, gm, gd, _ = ac.from_jdn(jdn)
-        days.append({
-            'hijri': i + 1,
-            'masehi': date(gy, gm, gd).isoformat() if 1 <= gy <= 9999 else None,
-            'hari': cs.HARI[ac.weekday_index(jdn)],
-            'peristiwa': IMPORTANT_DATES.get((month, i + 1)),
-            'puasa': fasting_info(jdn)['sunah'],
-        })
-    return {'tahun': year, 'bulan': month, 'nama_bulan': cs.BULAN_HIJRIAH[month - 1], 'panjang': n, 'hari': days}

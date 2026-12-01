@@ -13,6 +13,7 @@ from catalog import rarity as R
 from catalog import service as S
 from catalog import visibility as V
 from prototype.find_events import BODY_ID
+from app.services.waktu import utc_sekarang
 
 catalog_bp = Blueprint('catalog', __name__)
 
@@ -92,7 +93,7 @@ def api_upcoming():
     days = max(1, min(request.args.get('days', 14, type=int), 90))
     limit = max(1, min(request.args.get('limit', 6, type=int), 100))
     obs_only = request.args.get('observable', '1') != '0'
-    now = datetime.utcnow()
+    now = utc_sekarang()
     items = S.upcoming(doc, lat, lon, sky, tz, now, days, obs_only)
     return jsonify({'status': 'success', 'meta': doc['meta'], 'covered': S.covers(doc, now, days),
                     'lokasi': {'lat': lat, 'lon': lon, 'tz': tz, 'tz_label': tz_label(tz)},
@@ -108,7 +109,7 @@ def api_generate_options():
     doc = S.load(d)
     y = datetime.now().year
     return jsonify({**jobs.options(), 'suggested': {'dari': y, 'sampai': y + 1}, 'limits': {'min': jobs.MIN_YEAR, 'max': jobs.MAX_YEAR, 'span': jobs.MAX_SPAN},
-                    'catalog': doc['meta'] if doc else None, 'covers_now': S.covers(doc, datetime.utcnow(), 30), 'status': jobs.read_status(d)})
+                    'catalog': doc['meta'] if doc else None, 'covers_now': S.covers(doc, utc_sekarang(), 30), 'status': jobs.read_status(d)})
 
 
 @catalog_bp.route('/api/generate', methods=['POST'])

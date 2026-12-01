@@ -105,7 +105,3 @@ def jawa_ke_cjdn(tgl: int, bln: int, thn: int):
     return None
 
 
-def jawa_info(jd: float) -> dict:
-    j = jd_ke_jawa(jd)
-    n = no_tahun_jawa(j['tahun'])
-    return {**j, 'nama_bulan': NAMA_BULAN_JAWA[j['bulan'] - 1], 'nama_tahun': NAMA_TAHUN_JAWA[n - 1], 'no_tahun_windu': n}

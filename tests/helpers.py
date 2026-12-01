@@ -55,9 +55,5 @@ def archive_payload(params):
 
 
 def fake_now(now):
-    """Kelas pengganti `datetime` yang membekukan utcnow() (untuk mock.patch.object(modul, 'datetime', ...))."""
-    class _DT(datetime):
-        @classmethod
-        def utcnow(cls):
-            return now
-    return _DT
+    """Pengganti `utc_sekarang()` yang membeku di `now` (untuk mock.patch.object(modul, 'utc_sekarang', ...))."""
+    return lambda: now

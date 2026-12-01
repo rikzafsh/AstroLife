@@ -21,6 +21,7 @@ from app.services import ejaan_jyotisa as EJ
 from app.services import jyotisa_cari as JC
 from app.services import langit_service
 from app.services.falak_service import InputError
+from app.services.waktu import utc_sekarang
 
 TAHUN_MIN, TAHUN_MAKS = 1700, 2100          # jangkauan hisab yang sudah diuji
 KRITERIA = ('aritmetis', *hisab.KRITERIA)
@@ -177,8 +178,8 @@ def ulang_tahun(d: date, jam: str | None, lok: dict, kriteria: str = 'aritmetis'
         raise InputError('Pilih setidaknya satu kalender.')
     lahir = data_lahir(d, jam, lok, kriteria)
     L = lahir.pop('_dalam')
-    dari = dari or (datetime.utcnow() + timedelta(hours=lok['tz'])).date()
-    cj_dari, cj_lahir, malam = _cjdn(dari), L['cj_sipil'], L['setelah']
+    dari = dari or (utc_sekarang() + timedelta(hours=lok['tz'])).date()
+    cj_dari, malam = _cjdn(dari), L["setelah"]
     grup = []
 
     if 'masehi' in kalender:

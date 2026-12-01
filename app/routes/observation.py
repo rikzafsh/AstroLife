@@ -11,6 +11,7 @@ from app.services import planner_service as planner
 from app.services.timezones import tz_from_lon, tz_label
 from app.services.weather_service import get_weather_at
 from catalog import service as S
+from app.services.waktu import utc_sekarang
 
 observation_bp = Blueprint('observation', __name__)
 
@@ -50,7 +51,7 @@ def api_feasibility():
     if not -12 <= tz <= 14:
         return _error('tz di luar rentang -12..+14.')
 
-    now = datetime.utcnow()
+    now = utc_sekarang()
     when = now + timedelta(minutes=5)
     if data.get('datetime_local'):
         try:
@@ -82,7 +83,7 @@ def api_plan():
         return _error('instrument: naked_eye | binoculars | telescope | all.')
     days = request.args.get('days', 14, type=int)
     limit = max(1, min(request.args.get('limit', 12, type=int), 50))
-    now = datetime.utcnow()
+    now = utc_sekarang()
     result = planner.plan(doc, lat, lon, sky, tz, instrument, now, days, limit)
     return jsonify({'status': 'success', 'lokasi': {'lat': lat, 'lon': lon, 'tz': tz, 'tz_label': tz_label(tz)},
                     'covered': S.covers(doc, now, result['days']), 'meta': doc['meta'], **result})
@@ -102,7 +103,7 @@ def api_weather_batch():
     items = data.get('items') or []
     if not isinstance(items, list) or len(items) > 300:
         return _error('items harus berupa daftar (maksimal 300).')
-    now = datetime.utcnow()
+    now = utc_sekarang()
     fc = None
     hasil = {}
     for it in items:

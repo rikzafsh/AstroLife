@@ -628,3 +628,21 @@ class TesPrasastiBot(unittest.TestCase):
         lokal = datetime(1970, 1, 1) + timedelta(milliseconds=ms, hours=7)
         self.assertEqual((lokal.hour, lokal.date().isoformat()), (5, '2026-12-02'))              # Yogyakarta: Matahari terbit sekitar 05:3x WIB
         self.assertEqual(L.prasasti(ms, lok, False)['teks'].split(', ')[0], L.prasasti(ms, lok)['teks'].split(', ')[0])
+
+
+class TesPerbaikanAudit(unittest.TestCase):
+    """Regresi untuk temuan audit: escape nama sapaan, migrasi atomik, sapu sesi kedaluwarsa."""
+
+    def test_migrasi_gagal_tidak_meninggalkan_setengah_skema(self):
+        import sqlite3
+        from asisten import db as D
+        conn = sqlite3.connect(':memory:')
+        asli = list(D.MIGRASI)
+        try:
+            D.MIGRASI[:] = [asli[0], 'CREATE TABLE tmp_x (a INT); SELECT * FROM tabel_tak_ada;']
+            with self.assertRaises(sqlite3.Error):
+                D.migrasi(conn)
+            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], 1)
+            self.assertIsNone(conn.execute("SELECT name FROM sqlite_master WHERE name='tmp_x'").fetchone())
+        finally:
+            D.MIGRASI[:] = asli

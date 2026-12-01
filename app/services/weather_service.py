@@ -16,6 +16,7 @@ import time
 from datetime import datetime, timedelta, date
 
 import requests
+from app.services.waktu import utc_sekarang
 
 FORECAST_URL = 'https://api.open-meteo.com/v1/forecast'
 ARCHIVE_URL = 'https://archive-api.open-meteo.com/v1/archive'
@@ -147,7 +148,7 @@ def unavailable(reason: str) -> dict:
 
 def get_weather_at(lat: float, lon: float, when_utc: datetime, now_utc: datetime = None) -> dict:
     """Cuaca di lokasi pada waktu when_utc (datetime UTC naive)."""
-    now_utc = now_utc or datetime.utcnow()
+    now_utc = now_utc or utc_sekarang()
     if when_utc < now_utc - timedelta(hours=1):
         return unavailable('Waktu pengamatan sudah lewat.')
     horizon_days = (when_utc - now_utc).total_seconds() / 86400.0

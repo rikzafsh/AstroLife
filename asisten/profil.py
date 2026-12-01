@@ -219,6 +219,7 @@ def tautkan_web(db, kode: str, sekarang=None):
         db.execute('DELETE FROM kode_tautan WHERE kode = ?', (kode,))
         if r['kedaluwarsa'] < _iso(t):
             return None
+        db.execute('DELETE FROM sesi_web WHERE dibuat < ?', (_iso(t - MASA_SESI),))      # sapu sesi kedaluwarsa
         token = secrets.token_urlsafe(32)
         db.execute('INSERT INTO sesi_web (token_hash, pengguna_id, dibuat) VALUES (?, ?, ?)', (_hash(token), r['pengguna_id'], _iso(t)))
     return token

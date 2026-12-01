@@ -117,6 +117,11 @@ def buka(path=None) -> sqlite3.Connection:
 def migrasi(db: sqlite3.Connection) -> None:
     versi = db.execute('PRAGMA user_version').fetchone()[0]
     for i in range(versi, len(MIGRASI)):
-        with db:
-            db.executescript(MIGRASI[i])            # executescript melakukan COMMIT sendiri; versi diatur sesudahnya
-            db.execute(f'PRAGMA user_version = {i + 1}')
+        # Satu migrasi = satu transaksi: skema dan nomor versi berhasil bersama, atau batal bersama
+        # (bila gagal di tengah, basis data tetap di versi lama dan migrasi bisa diulang dengan bersih).
+        try:
+            db.executescript(f'BEGIN;\n{MIGRASI[i]}\nPRAGMA user_version = {i + 1};\nCOMMIT;')
+        except sqlite3.Error:
+            if db.in_transaction:
+                db.rollback()
+            raise

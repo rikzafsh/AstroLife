@@ -4,7 +4,7 @@ Satu objek `Asisten` menangani satu pembaruan Telegram. Klien disuntikkan sehing
 import logging
 import html
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 from app.bot import jawab
 from app.bot.kota import cari_lokasi
@@ -119,7 +119,7 @@ class Asisten:
         self._kirim(user, 'Perintah itu belum dikenal. Kirim /bantuan untuk melihat daftar perintah.')
 
     def _mulai(self, user, arg):
-        nama = f", {user['nama']}" if user['nama'] else ''
+        nama = f", {html.escape(user['nama'])}" if user['nama'] else ''
         self._kirim(user, SAPAAN.format(nama=nama))
 
     def _bantuan(self, user, arg):

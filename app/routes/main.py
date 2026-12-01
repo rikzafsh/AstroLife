@@ -1,5 +1,4 @@
 """Halaman utama: Beranda, Tentang Proyek, dan saran kota untuk menu Pengaturan."""
-from datetime import datetime
 
 from flask import Blueprint, current_app, jsonify, render_template, request
 
@@ -7,6 +6,7 @@ from app.services import falak_service as F
 from app.services import langit_service
 from app.services.home_service import today_summary
 from app.services.timezones import tz_from_lon, tz_label
+from app.services.waktu import epoch_ms, utc_sekarang
 
 main_bp = Blueprint('main', __name__)
 
@@ -15,7 +15,7 @@ main_bp = Blueprint('main', __name__)
 def index():
     loc = current_app.config['DEFAULT_LOCATION']
     tz = tz_from_lon(loc['lon'])
-    return render_template('index.html', today=today_summary(datetime.utcnow(), tz), tz=tz, tz_label=tz_label(tz))
+    return render_template('index.html', today=today_summary(utc_sekarang(), tz), tz=tz, tz_label=tz_label(tz))
 
 
 @main_bp.route('/about')
@@ -40,7 +40,7 @@ def api_langit_sekarang():
         imsak = int(F._float(request.args.get('imsak'), 'Imsak', 0, 60, 10))
     except F.InputError as e:
         return jsonify({'status': 'error', 'message': str(e)}), 400
-    now_ms = int((datetime.utcnow() - datetime(1970, 1, 1)).total_seconds() * 1000)
+    now_ms = epoch_ms(utc_sekarang())
     return jsonify({'status': 'success', 'now_ms': now_ms, 'tz_label': lok['tz_label'],
                     'salat': langit_service.salat_sekarang(now_ms, lok, metode, ihtiyat, imsak),
                     'prasasti': langit_service.prasasti(now_ms, lok)})

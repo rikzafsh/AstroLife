@@ -1,9 +1,16 @@
-Bot: perintah /prasasti (sekarang, tanggal, tanggal+jam, tanggal+jam+kota)
+Audit menyeluruh: rapikan kode, perbaiki bug kecil, tambah ALUR_KERJA.md
 
-- /prasasti: saat ini; /prasasti 2-12-2026: hanya tanggal, tanpa muhurta dan rasi (dihitung pada udaya);
-  /prasasti 2-12-2026 11:35 [Kota]: jam dan lokasi tertentu.
-- langit_service.prasasti(jam_diketahui) dan ms_udaya; peringatan_bot.baca_waktu.
-- Tes dan knowledge.md diperbarui.
+- Tambah app/services/waktu.py (utc_sekarang, epoch_ms, lokal_dari_ms, ms_dari_lokal);
+  ganti datetime.utcnow() (usang di Python 3.12) di layanan dan rute. Tes membekukan
+  waktu dengan patch utc_sekarang.
+- Hapus kode mati: convert_date, month_table, find_saka_date, CALENDAR_INFO,
+  JAWA_OFFSET, hijri_calendar_month, jawa_info, _sekarang, serta impor dan variabel
+  tak terpakai.
+- Perbaiki: nama sapaan /mulai kini di-escape HTML; migrasi basis data atomik
+  (rollback bila gagal); sesi web kedaluwarsa disapu; kamus percobaan kode tautan
+  tidak lagi membengkak.
+- Tes regresi migrasi atomik. Seluruh tes lulus.
+- Tambah ALUR_KERJA.md: penjelasan alur kerja kode secara rinci.
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_016uW7hyNHrdGrJ8wL2ymEgv

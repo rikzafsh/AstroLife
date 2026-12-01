@@ -8,7 +8,6 @@ from datetime import date, datetime, timedelta
 
 from app.persis import core
 from app.services import astro_core as ac
-from app.services import calendar_service as cs
 from app.services import ejaan_jyotisa as EJ
 from app.services import falak_service as F
 from app.services.jyotisa_cari import masa_lunar, terbit_terbenam

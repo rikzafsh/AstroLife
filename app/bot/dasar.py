@@ -3,7 +3,7 @@ lokasi, kriteria) dan bentuk balasan standar. Dipakai oleh semua modul intent.""
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 
 from app.persis import hisab, salat
 from app.services import astro_core as ac
@@ -69,10 +69,6 @@ def baca_konteks(context: dict | None) -> dict:
     krit = krit if krit in KRIT_NAMA else 'aritmetis'
     return {'lok': {'lat': lat, 'lon': lon, 'elev': elev, 'tz': tz, 'tz_label': tz_label(tz)}, 'nama': nama, 'metode': metode,
             'ihtiyat': _int(s.get('ihtiyat'), 2, 0, 10), 'imsak': _int(s.get('imsak'), 10, 0, 60), 'krit': krit}
-
-
-def _sekarang(ctx) -> datetime:
-    return datetime.now(timezone.utc) + timedelta(hours=ctx['lok']['tz'])
 
 
 # istilah hari relatif terhadap hari ini (H): (pola, selisih hari, nama baku, keterangan H)
