@@ -80,8 +80,18 @@ def _muhurta(jd: float, hari: date, lok: dict) -> str | None:
     return EJ.MUHURTA[min(14, int((jd - awal) / (akhir - awal) * 15))]
 
 
-def prasasti(now_ms: int, lok: dict) -> dict:
-    """Penanggalan Jawa Kuno saat ini dalam gaya prasasti (semua huruf kecil, ejaan JS)."""
+def ms_udaya(d: date, lok: dict) -> int:
+    """Epoch ms semenit sesudah Matahari terbit (udaya) pada tanggal lokal d (06:01 bila Matahari tak terbit/terbenam)."""
+    sr, _ = terbit_terbenam(d, lok)
+    if sr is None:
+        return int((datetime(d.year, d.month, d.day, 6, 1) - timedelta(hours=lok['tz']) - datetime(1970, 1, 1)).total_seconds() * 1000)
+    return int(round((sr - 2440587.5) * 86400000)) + 60000
+
+
+def prasasti(now_ms: int, lok: dict, jam_diketahui: bool = True) -> dict:
+    """Penanggalan Jawa Kuno dalam gaya prasasti (semua huruf kecil, ejaan JS).
+    jam_diketahui=False (hanya tanggal): tanpa muhūrta dan rāśi (keduanya bergantung pada jam); selebihnya (tithi, nakṣatra, yoga, karaṇa)
+    dihitung pada saat Matahari terbit (udaya) hari itu, yaitu `now_ms` harus sudah diisi dengan `ms_udaya`."""
     utc = datetime(1970, 1, 1) + timedelta(milliseconds=now_ms)
     lokal = utc + timedelta(hours=lok['tz'])
     jd = core.kmjd(utc.day, utc.month, utc.year, utc.hour + utc.minute / 60 + utc.second / 3600, 0.0)
@@ -98,7 +108,7 @@ def prasasti(now_ms: int, lok: dict) -> dict:
     masa_idx, adhika = masa_lunar(jd)
     saka = lokal.year - (79 if masa_idx >= 9 and lokal.month <= 5 else 78) - 1                 # war̀ṣâtīta = tahun yang telah berlalu
     w = _pawukon(hari)
-    muhurta = _muhurta(jd, hari, lok)
+    muhurta = _muhurta(jd, hari, lok) if jam_diketahui else ''
 
     bagian = ['swasti šaka war̀ṣâtīta %d' % saka, ('adhika ' if adhika else '') + EJ.MASA[masa_idx] + ' māsa',
               'tiŧī ' + EJ.TITHI[(t_no - 1) % 15], EJ.paksa(t_no) + ' pakṣa', w['sadwara'], w['pancawara'], w['saptawara'], 'wāra', w['wuku'],
@@ -106,5 +116,7 @@ def prasasti(now_ms: int, lok: dict) -> dict:
               EJ.YOGA[yoga - 1] + ' yoga', EJ.nama_karana(karana) + ' karaṇa']
     if muhurta:
         bagian.append(muhurta + ' muhūr̀tta')
-    bagian += [EJ.RASI[_lagna_rasi(jd, lok['lat'], lok['lon'])] + ' rāšī', 'ïrika diwasani']
+    if jam_diketahui:
+        bagian.append(EJ.RASI[_lagna_rasi(jd, lok['lat'], lok['lon'])] + ' rāšī')
+    bagian.append('ïrika diwasani')
     return {'teks': ', '.join(bagian).lower(), 'tahun_saka_atita': saka}

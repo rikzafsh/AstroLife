@@ -16,6 +16,7 @@ _POLA_TGL = [
     (re.compile(r'(?<![\d.:])(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})(?!\d)'), lambda m: (int(m[3]), int(m[2]), int(m[1]))),
     (re.compile(r'(?<!\d)(\d{1,2})\s+([A-Za-z]{3,10})\s+(\d{4})(?!\d)'), lambda m: (int(m[3]), _BULAN.get(m[2].lower(), 0), int(m[1]))),
 ]
+_KOORDINAT = re.compile(r'\d{1,3}[.,]\d{2,}\s*[,;/]?\s*-?\d{1,3}[.,]\d{2,}')
 _JAM = re.compile(r'(?<![\d/.\-])([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d/.\-])')
 
 
@@ -91,3 +92,23 @@ def teks_kejadian(daftar: list, judul: str, maks: int = 12) -> str:
         baris.append(f"{'🥀' if k['jenis'] == 'wafat' else '🎂'} <b>{html.escape(k['nama'])}</b>: {k['ket']}\n    {d.day} {cs.BULAN_MASEHI[d.month - 1]} {d.year} - {_lagi(k['n'])}")
     lebih = f'\n\n(+{len(daftar) - maks} lainnya)' if len(daftar) > maks else ''
     return f'<b>{judul}</b>\n' + '\n'.join(baris) + lebih
+
+
+def baca_waktu(arg: str) -> tuple:
+    """'2-12-2026 05:29 Surabaya' -> (date|None, 'HH:MM'|None, 'Surabaya'). Semua bagian opsional; urutannya bebas.
+    Tanggal tak valid -> InputError. Sisa teks (setelah tanggal dan jam dibuang) dikembalikan apa adanya untuk dibaca sebagai lokasi."""
+    sisa, tgl = arg, None
+    for pola, ambil in _POLA_TGL:
+        m = pola.search(sisa)
+        if m:
+            y, mo, d = ambil(m)
+            try:
+                tgl = date(y, mo, d)
+            except ValueError:
+                raise InputError('Tanggal itu tidak valid.') from None
+            sisa = sisa[:m.start()] + ' ' + sisa[m.end():]
+            break
+    jam, m = None, (None if _KOORDINAT.search(sisa) else _JAM.search(sisa))          # "7.25 112.75" adalah koordinat, bukan jam 07:25
+    if m:
+        jam, sisa = f'{int(m[1]):02d}:{m[2]}', sisa[:m.start()] + ' ' + sisa[m.end():]
+    return tgl, jam, ' '.join(sisa.split())

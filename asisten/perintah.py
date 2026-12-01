@@ -10,6 +10,8 @@ from app.bot import jawab
 from app.bot.kota import cari_lokasi
 from app.persis import salat
 from app.services import falak_service as F
+from app.services import calendar_service as cs
+from app.services import langit_service
 from app.services import peringatan_service as PS
 from app.services.falak_service import InputError
 from app.services.timezones import tz_from_lon
@@ -25,6 +27,7 @@ PERINTAH = [
     ('kalender', 'Tanggal dalam berbagai kalender (opsional: tanggal)'),
     ('puasa', 'Puasa sunah dan hari penting'),
     ('langit', 'Fenomena astronomi mendatang'),
+    ('prasasti', 'Penanggalan Jawa Kuno gaya prasasti: /prasasti 2-12-2026 11:35 Surabaya'),
     ('ultah', 'Simpan tanggal lahir: /ultah Nama 5 Februari 1999 18:30'),
     ('wafat', 'Simpan tanggal wafat: /wafat Nama 1 Januari 2001'),
     ('daftar', 'Daftar tanggal yang tersimpan'),
@@ -109,7 +112,7 @@ class Asisten:
             return self._tanya(user, PINTASAN[nama](arg))
         aksi = {'start': self._mulai, 'mulai': self._mulai, 'bantuan': self._bantuan, 'help': self._bantuan, 'tautkan': self._tautkan,
                 'ultah': self._ultah, 'wafat': self._wafat, 'daftar': self._daftar, 'peringatan': self._peringatan,
-                'pengingat': self._pengingat, 'pengingatsalat': self._pengingat_salat, 'pengingatku': self._pengingatku, 'batal': self._batal, 'lupakan': self._lupakan, 'lokasi': self._lokasi, 'metode': self._pilih_metode, 'kriteria': self._pilih_kriteria,
+                'pengingat': self._pengingat, 'prasasti': self._prasasti, 'pengingatsalat': self._pengingat_salat, 'pengingatku': self._pengingatku, 'batal': self._batal, 'lupakan': self._lupakan, 'lokasi': self._lokasi, 'metode': self._pilih_metode, 'kriteria': self._pilih_kriteria,
                 'pengaturan': self._pengaturan, 'hapusdata': self._minta_hapus}.get(nama)
         if aksi:
             return aksi(user, arg)
@@ -212,6 +215,40 @@ class Asisten:
             profil.simpan_preferensi(self.db, user['id'], pengingat=0)
             return self._kirim(user, 'Pengingat dimatikan.')
         self._kirim(user, f"Pengingat harian: <b>{'menyala' if pref['pengingat'] else 'mati'}</b> (pukul {pref['jam_pengingat']}).\nPakai: /pengingat on, /pengingat mati, atau /pengingat 07:00")
+
+    def _prasasti(self, user, arg):
+        """/prasasti [tanggal] [jam] [kota]: tanpa argumen = saat ini; hanya tanggal = tanpa muhurta dan rasi (jam tak diketahui)."""
+        try:
+            tgl, jam, sisa = PB.baca_waktu(arg)
+            lok = profil.lokasi_utama(self.db, user['id']) or PB.LOK_BAWAAN
+            nama_lok = lok.get('nama') or 'Yogyakarta'
+            if sisa:
+                r = cari_lokasi(sisa)
+                if not r or r['status'] not in ('ok', 'koordinat'):
+                    return self._kirim(user, 'Lokasi <b>' + html.escape(sisa) + '</b> tidak saya kenali atau ambigu. Tulis nama kota (mis. Surabaya) atau koordinat (-7.25 112.75), atau kosongkan untuk memakai lokasi utama.')
+                lok, nama_lok = {'lat': r['lat'], 'lon': r['lon'], 'elev': r.get('elev') or 0.0, 'tz': r['tz']}, r['nama']
+            lok = {**lok, 'elev': lok.get('elev') or 0.0}
+            sekarang = self.sekarang()
+            lokal_kini = (sekarang.astimezone(timezone.utc) + timedelta(hours=lok['tz'])).replace(tzinfo=None)
+            if tgl is None and jam is None:
+                ms, tgl, jam_ada = int(sekarang.timestamp() * 1000), lokal_kini.date(), True
+                jam = lokal_kini.strftime('%H:%M')
+            elif jam is None:                                                       # hanya tanggal
+                PS._periksa_tahun(tgl, 'Tanggal')
+                ms, jam_ada = langit_service.ms_udaya(tgl, lok), False
+            else:                                                                   # jam (tanggal bawaan: hari ini)
+                tgl = tgl or lokal_kini.date()
+                PS._periksa_tahun(tgl, 'Tanggal')
+                h, m = int(jam[:2]), int(jam[3:])
+                ms, jam_ada = int((datetime(tgl.year, tgl.month, tgl.day, h, m) - timedelta(hours=lok['tz']) - datetime(1970, 1, 1)).total_seconds() * 1000), True
+            hasil = langit_service.prasasti(ms, lok, jam_ada)
+        except InputError as e:
+            return self._kirim(user, html.escape(str(e)) + '\n\nContoh: /prasasti, /prasasti 2-12-2026, /prasasti 2 Desember 2026 11:35, /prasasti 2-12-2026 05:29 Surabaya')
+        tz = f"UTC{lok['tz']:+g}"
+        waktu = (f'{tgl.day} {cs.BULAN_MASEHI[tgl.month - 1]} {tgl.year} pukul {jam} ({tz})' if jam_ada
+                 else f'{tgl.day} {cs.BULAN_MASEHI[tgl.month - 1]} {tgl.year}')
+        catatan = '' if jam_ada else '\n\n<i>Jam tidak diberikan: tithi, nakṣatra, yoga, dan karaṇa dihitung pada saat Matahari terbit hari itu; muhūrta dan rāśi tidak ditampilkan.</i>'
+        self._kirim(user, f'📜 <b>Prasasti</b>\n{waktu}, {html.escape(nama_lok)}\n\n{html.escape(hasil["teks"])}{catatan}')
 
     def _pengingat_salat(self, user, arg):
         a = arg.strip().lower()

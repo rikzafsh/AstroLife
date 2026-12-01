@@ -567,3 +567,64 @@ class TesProduksi(unittest.TestCase):
         os.environ['ASTROLIFE_PRODUCTION'] = '1'; self.addCleanup(os.environ.pop, 'ASTROLIFE_PRODUCTION', None)
         with self.assertRaisesRegex(RuntimeError, 'SECRET_KEY'):
             create_app(type('Dev', (Config,), {'SECRET_KEY': 'astrolife-dev-secret-key-default'}))
+
+
+class TesPrasastiBot(unittest.TestCase):
+    def setUp(self):
+        self.db, self.k = D.buka(':memory:'), KlienPalsu()
+        self.addCleanup(self.db.close)
+        self.t = datetime(2026, 12, 2, 4, 30, tzinfo=timezone.utc)                # 11:30 WIB
+        self.a = perintah.Asisten(self.db, self.k, sekarang=lambda: self.t)
+        profil.pengguna_telegram(self.db, 5, 'Budi')
+
+    def kirim(self, teks):
+        self.k.terkirim.clear(); self.a.tangani(pesan(teks)); return self.k.teks()
+
+    def test_baca_waktu(self):
+        from asisten import peringatan_bot as PB
+        from datetime import date
+        self.assertEqual(PB.baca_waktu(''), (None, None, ''))
+        self.assertEqual(PB.baca_waktu('2-12-2026'), (date(2026, 12, 2), None, ''))
+        self.assertEqual(PB.baca_waktu('2 Desember 2026'), (date(2026, 12, 2), None, ''))
+        self.assertEqual(PB.baca_waktu('2-12-2026 11:35'), (date(2026, 12, 2), '11:35', ''))
+        self.assertEqual(PB.baca_waktu('2-12-2026 05:29 Surabaya'), (date(2026, 12, 2), '05:29', 'Surabaya'))
+        self.assertEqual(PB.baca_waktu('11.35'), (None, '11:35', ''))
+        self.assertEqual(PB.baca_waktu('Surabaya'), (None, None, 'Surabaya'))
+        self.assertEqual(PB.baca_waktu('-7.25 112.75'), (None, None, '-7.25 112.75'))
+        self.assertEqual(PB.baca_waktu('7.25 112.75'), (None, None, '7.25 112.75'))      # koordinat, bukan jam 07:25
+        with self.assertRaises(Exception):
+            PB.baca_waktu('31-2-2026')
+
+    def test_sekarang(self):
+        h = self.kirim('/prasasti')
+        self.assertIn('2 Desember 2026 pukul 11:30', h); self.assertIn('muhūr̀tta'.lower(), h.lower()); self.assertIn('rāšī', h); self.assertIn('ïrika diwasani', h)
+        self.assertNotIn('Jam tidak diberikan', h)
+
+    def test_hanya_tanggal_tanpa_muhurta_dan_rasi(self):
+        for teks in ('/prasasti 2-12-2026', '/prasasti 2 Desember 2026'):
+            h = self.kirim(teks)
+            self.assertIn('swasti šaka', h); self.assertIn('tiŧī', h); self.assertIn('ïrika diwasani', h)
+            isi = h.split('\n\n')[1]                                                  # baris prasasti saja (catatan penjelas menyebut kata muhūrta)
+            self.assertNotIn('muhūr', isi); self.assertNotIn('rāšī', isi); self.assertIn('Jam tidak diberikan', h)
+            self.assertNotIn('pukul', h.split('\n')[1])
+
+    def test_jam_dan_lokasi(self):
+        a = self.kirim('/prasasti 2-12-2026 11:35'); self.assertIn('pukul 11:35', a); self.assertIn('muhūr', a)
+        b = self.kirim('/prasasti 2-12-2026 05:29 Surabaya'); self.assertIn('pukul 05:29', b); self.assertIn('Surabaya', b)
+        c = self.kirim('/prasasti 2-12-2026 05:29 Makassar'); self.assertIn('UTC+8', c)           # zona waktu lokasi yang disebut
+        self.assertNotEqual(b.split('\n\n')[1], c.split('\n\n')[1])                             # waktu dinding sama, instan berbeda -> unsur bisa berbeda
+
+    def test_galat(self):
+        self.assertIn('tidak valid', self.kirim('/prasasti 31-2-2026'))
+        self.assertIn('tidak saya kenali', self.kirim('/prasasti 2-12-2026 Atlantis'))
+        self.assertIn('jangkauan hisab', self.kirim('/prasasti 1-1-1500'))
+        self.assertIn('/prasasti', self.kirim('/bantuan'))
+
+    def test_hanya_tanggal_konsisten_dengan_udaya(self):
+        from app.services import langit_service as L
+        lok = {'lat': -7.7956, 'lon': 110.3695, 'elev': 0.0, 'tz': 7.0}
+        from datetime import date
+        ms = L.ms_udaya(date(2026, 12, 2), lok)
+        lokal = datetime(1970, 1, 1) + timedelta(milliseconds=ms, hours=7)
+        self.assertEqual((lokal.hour, lokal.date().isoformat()), (5, '2026-12-02'))              # Yogyakarta: Matahari terbit sekitar 05:3x WIB
+        self.assertEqual(L.prasasti(ms, lok, False)['teks'].split(', ')[0], L.prasasti(ms, lok)['teks'].split(', ')[0])

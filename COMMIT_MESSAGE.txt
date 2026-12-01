@@ -1,8 +1,9 @@
-Panduan dan berkas deploy (systemd, Caddy, cadangan), ProxyFix, dan pengaman SECRET_KEY
+Bot: perintah /prasasti (sekarang, tanggal, tanggal+jam, tanggal+jam+kota)
 
-- DEPLOY.md dan deploy/: layanan systemd untuk web (gunicorn) dan bot, Caddyfile, skrip cadangan SQLite.
-- TRUST_PROXY=1 memasang ProxyFix (IP klien, https, cookie Secure di belakang proxy).
-- ASTROLIFE_PRODUCTION=1 menolak SECRET_KEY bawaan; gunicorn di requirements (non-Windows).
+- /prasasti: saat ini; /prasasti 2-12-2026: hanya tanggal, tanpa muhurta dan rasi (dihitung pada udaya);
+  /prasasti 2-12-2026 11:35 [Kota]: jam dan lokasi tertentu.
+- langit_service.prasasti(jam_diketahui) dan ms_udaya; peringatan_bot.baca_waktu.
+- Tes dan knowledge.md diperbarui.
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_016uW7hyNHrdGrJ8wL2ymEgv
