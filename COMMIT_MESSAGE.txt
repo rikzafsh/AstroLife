@@ -1,16 +1,12 @@
-Audit menyeluruh: rapikan kode, perbaiki bug kecil, tambah ALUR_KERJA.md
+Rapikan perintah bot dan preferensi; pengaturan menampilkan pengingat salat
 
-- Tambah app/services/waktu.py (utc_sekarang, epoch_ms, lokal_dari_ms, ms_dari_lokal);
-  ganti datetime.utcnow() (usang di Python 3.12) di layanan dan rute. Tes membekukan
-  waktu dengan patch utc_sekarang.
-- Hapus kode mati: convert_date, month_table, find_saka_date, CALENDAR_INFO,
-  JAWA_OFFSET, hijri_calendar_month, jawa_info, _sekarang, serta impor dan variabel
-  tak terpakai.
-- Perbaiki: nama sapaan /mulai kini di-escape HTML; migrasi basis data atomik
-  (rollback bila gagal); sesi web kedaluwarsa disapu; kamus percobaan kode tautan
-  tidak lagi membengkak.
-- Tes regresi migrasi atomik. Seluruh tes lulus.
-- Tambah ALUR_KERJA.md: penjelasan alur kerja kode secara rinci.
+- asisten/perintah.py: dispatch perintah jadi tabel kelas `Asisten.AKSI`; parameter
+  `_kirim(html=...)` diganti `isi` (sebelumnya menimpa modul html); /pengaturan kini
+  menampilkan status pengingat salat.
+- asisten/profil.py: `PREFERENSI_BAWAAN` menjadi satu-satunya daftar kolom preferensi
+  (dipakai membaca, menyimpan, dan nilai bawaan).
+- Tes: setiap perintah di menu punya penanganan; daftar preferensi lengkap.
+- ALUR_KERJA.md disesuaikan.
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_016uW7hyNHrdGrJ8wL2ymEgv

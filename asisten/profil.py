@@ -8,6 +8,9 @@ from datetime import datetime, timedelta, timezone
 
 MASA_KODE = timedelta(minutes=10)
 MASA_SESI = timedelta(days=90)
+# kolom tabel preferensi beserta nilai bawaannya (satu-satunya daftar kolom; dipakai membaca dan menyimpan)
+PREFERENSI_BAWAAN = {'metode': 'persatuanIslam', 'ihtiyat': 2, 'imsak': 10, 'kriteria': 'aritmetis',
+                     'pengingat': 0, 'jam_pengingat': '06:00', 'salat_menit': 0}
 MASA_SLOT = timedelta(minutes=30)               # setelah ini pertanyaan lanjutan dianggap topik baru
 
 
@@ -67,13 +70,13 @@ def simpan_lokasi_utama(db, pid: int, nama: str, lat: float, lon: float, elev: f
 
 
 def preferensi(db, pid: int) -> dict:
-    r = db.execute('SELECT metode, ihtiyat, imsak, kriteria, pengingat, jam_pengingat, salat_menit FROM preferensi WHERE pengguna_id = ?', (pid,)).fetchone()
-    return dict(r) if r else {'metode': 'persatuanIslam', 'ihtiyat': 2, 'imsak': 10, 'kriteria': 'aritmetis', 'pengingat': 0, 'jam_pengingat': '06:00', 'salat_menit': 0}
+    r = db.execute(f"SELECT {', '.join(PREFERENSI_BAWAAN)} FROM preferensi WHERE pengguna_id = ?", (pid,)).fetchone()
+    return dict(r) if r else dict(PREFERENSI_BAWAAN)
 
 
 def simpan_preferensi(db, pid: int, **nilai) -> None:
     """Ubah sebagian preferensi (metode, ihtiyat, imsak, kriteria, pengingat, jam_pengingat). Kunci lain diabaikan."""
-    sah = {k: v for k, v in nilai.items() if k in ('metode', 'ihtiyat', 'imsak', 'kriteria', 'pengingat', 'jam_pengingat', 'salat_menit') and v is not None}
+    sah = {k: v for k, v in nilai.items() if k in PREFERENSI_BAWAAN and v is not None}
     if not sah:
         return
     with db:

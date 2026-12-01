@@ -60,6 +60,13 @@ SAPAAN = ('Halo{nama}! Saya <b>AstroLife Assistant</b>, asisten falak dan astron
 
 
 class Asisten:
+    # nama perintah Telegram -> nama metode penanganannya (perintah pintasan ada di PINTASAN)
+    AKSI = {'start': '_mulai', 'mulai': '_mulai', 'bantuan': '_bantuan', 'help': '_bantuan', 'tautkan': '_tautkan',
+            'ultah': '_ultah', 'wafat': '_wafat', 'daftar': '_daftar', 'peringatan': '_peringatan', 'prasasti': '_prasasti',
+            'pengingat': '_pengingat', 'pengingatsalat': '_pengingat_salat', 'pengingatku': '_pengingatku', 'batal': '_batal',
+            'lupakan': '_lupakan', 'lokasi': '_lokasi', 'metode': '_pilih_metode', 'kriteria': '_pilih_kriteria',
+            'pengaturan': '_pengaturan', 'hapusdata': '_minta_hapus'}
+
     def __init__(self, db, klien, base_url: str | None = None, sekarang=None):
         self.db, self.klien, self.base_url = db, klien, base_url
         self.sekarang = sekarang or (lambda: datetime.now(timezone.utc))
@@ -110,12 +117,9 @@ class Asisten:
     def _perintah(self, user: dict, nama: str, arg: str) -> None:
         if nama in PINTASAN:
             return self._tanya(user, PINTASAN[nama](arg))
-        aksi = {'start': self._mulai, 'mulai': self._mulai, 'bantuan': self._bantuan, 'help': self._bantuan, 'tautkan': self._tautkan,
-                'ultah': self._ultah, 'wafat': self._wafat, 'daftar': self._daftar, 'peringatan': self._peringatan,
-                'pengingat': self._pengingat, 'prasasti': self._prasasti, 'pengingatsalat': self._pengingat_salat, 'pengingatku': self._pengingatku, 'batal': self._batal, 'lupakan': self._lupakan, 'lokasi': self._lokasi, 'metode': self._pilih_metode, 'kriteria': self._pilih_kriteria,
-                'pengaturan': self._pengaturan, 'hapusdata': self._minta_hapus}.get(nama)
-        if aksi:
-            return aksi(user, arg)
+        metode = self.AKSI.get(nama)
+        if metode:
+            return getattr(self, metode)(user, arg)
         self._kirim(user, 'Perintah itu belum dikenal. Kirim /bantuan untuk melihat daftar perintah.')
 
     def _mulai(self, user, arg):
@@ -166,7 +170,9 @@ class Asisten:
         self._kirim(user, (f"<b>Pengaturan</b>\nLokasi: {lok['nama'] if lok else 'belum diatur (Yogyakarta)'}\n"
                            f"Metode salat: {salat.METODE.get(pref['metode'], salat.METODE['persatuanIslam']).name} (ihtiyat {pref['ihtiyat']} mnt, imsak {pref['imsak']} mnt)\n"
                            f"Kriteria Hijriah: {F.nama_kriteria(pref['kriteria'])}\n"
-                           f"Pengingat harian: {'menyala, pukul ' + pref['jam_pengingat'] if pref['pengingat'] else 'mati'}\n\nUbah: /lokasi, /metode, /kriteria, /pengingat"))
+                           f"Pengingat harian: {'menyala, pukul ' + pref['jam_pengingat'] if pref['pengingat'] else 'mati'}\n"
+                           f"Pengingat salat: {str(pref['salat_menit']) + ' menit sebelum waktu salat' if pref['salat_menit'] else 'mati'}\n\n"
+                           'Ubah: /lokasi, /metode, /kriteria, /pengingat, /pengingatsalat'))
 
     # ── peringatan ──────────────────────────────────────────────────
     def _simpan_orang(self, user, arg, jenis):
@@ -292,9 +298,10 @@ class Asisten:
             self._kirim(user, bagian, pesan['tombol'] if i == len(pesan['bagian']) - 1 else None)
 
     # ── keluar ──────────────────────────────────────────────────────
-    def _kirim(self, user: dict, html: str, tombol=None, ada_pengguna=True) -> None:
+    def _kirim(self, user: dict, isi: str, tombol=None, ada_pengguna=True) -> None:
+        """Kirim pesan HTML ke pengguna; pemblokiran bot menandai pengguna tidak aktif (kecuali datanya baru dihapus)."""
         try:
-            self.klien.kirim_pesan(user['telegram_chat_id'], html, tombol)
+            self.klien.kirim_pesan(user['telegram_chat_id'], isi, tombol)
         except GalatTelegram as e:
             log.warning('Gagal mengirim ke %s: %s', user['telegram_chat_id'], e)
             if e.diblokir and ada_pengguna:

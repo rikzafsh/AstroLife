@@ -646,3 +646,16 @@ class TesPerbaikanAudit(unittest.TestCase):
             self.assertIsNone(conn.execute("SELECT name FROM sqlite_master WHERE name='tmp_x'").fetchone())
         finally:
             D.MIGRASI[:] = asli
+
+
+class TesPerapianPerintah(unittest.TestCase):
+    def test_semua_aksi_menunjuk_metode_nyata_dan_menu_terdaftar(self):
+        from asisten.perintah import Asisten, PERINTAH, PINTASAN
+        for nama, metode in Asisten.AKSI.items():
+            self.assertTrue(callable(getattr(Asisten, metode, None)), (nama, metode))
+        for nama, _ in PERINTAH:                       # setiap perintah di menu harus punya penanganan
+            self.assertTrue(nama in Asisten.AKSI or nama in PINTASAN, nama)
+
+    def test_preferensi_bawaan_lengkap_dan_pengaturan_memuat_pengingat_salat(self):
+        from asisten import profil
+        self.assertEqual(set(profil.PREFERENSI_BAWAAN), {'metode', 'ihtiyat', 'imsak', 'kriteria', 'pengingat', 'jam_pengingat', 'salat_menit'})

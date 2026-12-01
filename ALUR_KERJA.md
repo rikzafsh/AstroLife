@@ -111,7 +111,7 @@ pesan ──► bersih/token (teks.py)
 * `callback_query` (tombol inline) → `_tombol`: jenis `tanya:` meneruskan ke mesin; `metode:`/`kriteria:` menyimpan preferensi.
 * Pesan bukan di obrolan pribadi → diabaikan.
 * Pesan berisi lokasi (pin) → `_terima_lokasi`.
-* Teks diawali `/` → `_perintah(nama, arg)`: perintah pintasan (`/salat`, `/kalender`, `/puasa`, `/langit`) diubah
+* Teks diawali `/` → `_perintah(nama, arg)`: tabel `Asisten.AKSI` memetakan nama perintah ke metode; perintah pintasan (`/salat`, `/kalender`, `/puasa`, `/langit`) diubah
   menjadi kalimat lalu dikirim ke mesin; perintah lain punya metode sendiri (`/lokasi`, `/ultah`, `/wafat`,
   `/prasasti`, `/pengingat…`, `/tautkan`, `/hapusdata`, dst.). Daftar lengkap ada di konstanta `PERINTAH`.
 * Teks biasa → `_tanya`: muat konteks (`profil.konteks_bot`) dan slots, panggil `mesin.jawab`, ubah hasil menjadi HTML
@@ -212,7 +212,7 @@ harian/salat (`/api/notifikasi`), daftar pengingat terjadwal (`/api/pengingat`),
 
 ## 12. Pengujian dan deploy
 
-* **Tes:** `python -m unittest discover -s tests` (276 tes, 4 dilewati saat ini). Jaringan dipalsukan lewat
+* **Tes:** `python -m unittest discover -s tests` (278 tes, 4 dilewati saat ini). Jaringan dipalsukan lewat
   `tests/helpers.py` (`net`, `payload`); waktu dibekukan dengan `mock.patch.object(modul, 'utc_sekarang', fake_now(t))`.
   Bot diuji dengan klien Telegram tiruan.
 * **Deploy:** lihat `DEPLOY.md`. Web = gunicorn di belakang Caddy; bot = unit systemd terpisah; cadangan harian
